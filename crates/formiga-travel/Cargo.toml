@@ -8,7 +8,7 @@ rust-version.workspace = true
 [dependencies]
 formiga-art = { path = "../formiga-art" }
 formiga-core = { path = "../formiga-core" }
-getrandom.workspace = true
+formiga-expansion-rulebook = { path = "../formiga-expansion-rulebook" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
