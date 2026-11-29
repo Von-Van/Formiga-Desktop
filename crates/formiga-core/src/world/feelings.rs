@@ -104,6 +104,16 @@ impl Feelings {
         }
     }
 
+    /// Counts down how long each pair is left alone after a try at making up. The village runs
+    /// this on its own tick, since two at home make it up with a warm welcome and wait the same
+    /// while between tries; nothing else of the desktop's reactions runs there.
+    pub(super) fn wait_to_mend(&mut self, dt: f32) {
+        for wait in self.mend_wait.values_mut() {
+            *wait -= dt;
+        }
+        self.mend_wait.retain(|_, wait| *wait > 0.0);
+    }
+
     /// A fractional change as a whole one: the whole part, and one more as often as the rest says.
     pub(super) fn roll(&mut self, amount: f32) -> i16 {
         roll(&mut self.rng, amount)
@@ -261,10 +271,7 @@ impl World {
     /// Moves the colony's feelings along for one tick: who has whom in mind, hellos answered in
     /// kind, and a start at somebody unwelcome arriving.
     pub(super) fn advance_feelings(&mut self, dt: f32, desktop: &DesktopSnapshot) {
-        for wait in self.feelings.mend_wait.values_mut() {
-            *wait -= dt;
-        }
-        self.feelings.mend_wait.retain(|_, wait| *wait > 0.0);
+        self.feelings.wait_to_mend(dt);
         self.keep_in_mind(dt);
         let lively =
             self.save.settings.visible && !self.save.settings.paused && self.colony_plan.is_none();

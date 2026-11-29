@@ -720,6 +720,9 @@ impl World {
         // strike their poses again as they do.
         self.let_go_of_journey_poses();
         if home_active {
+            // Two at home make it up with a warm welcome, and wait between tries as on the
+            // desktop: only that wait counts down here, none of the desktop's own reactions.
+            self.feelings.wait_to_mend(dt);
             self.advance_village_moment(dt);
             self.advance_wonders(dt, desktop, true);
             self.tick_homebound_creatures(timeline_now, dt, desktop);
