@@ -173,8 +173,9 @@ const STEPS: [Step; 19] = [
         SettingsTab::Journal,
         "The journal",
         "The colony's days, written down as they happen: arrivals, finds, games and habits. \
-         Search it or filter it by kind or by companion, keep the moments you love, look through \
-         everything the colony has found, and see who has come to visit.",
+         Each part has a page of its own: search the days or filter them by kind or by \
+         companion, keep the moments you love, look through everything the colony has found, \
+         and see who has come to visit.",
     ),
     step(
         SettingsTab::Habitat,

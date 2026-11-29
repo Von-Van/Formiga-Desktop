@@ -239,6 +239,7 @@ impl FormigaApp {
         let command = match kind {
             OfferKind::Snack => WorldCommand::OfferSnack { creature_id },
             OfferKind::Toy => WorldCommand::OfferToy { creature_id },
+            OfferKind::MagicFruit => WorldCommand::OfferMagicFruit { creature_id },
         };
         // While the colony is away in Hill or Battle, the world here is only held for it: nobody
         // is about to take an offer, and its answer would wait until they are home.
@@ -256,6 +257,7 @@ impl FormigaApp {
         let thing = match kind {
             OfferKind::Snack => "snack",
             OfferKind::Toy => "toy",
+            OfferKind::MagicFruit => "magic fruit",
         };
         let note = if offered {
             format!("Held out a {thing} to {name}. Watch for their answer on the desktop.")
@@ -301,6 +303,10 @@ impl FormigaApp {
             (OfferKind::Toy, true) => format!("{name} took the toy and is playing with it."),
             (OfferKind::Snack, false) => format!("{name} said no thanks to the snack this time."),
             (OfferKind::Toy, false) => format!("{name} said no thanks to the toy this time."),
+            (OfferKind::MagicFruit, true) => format!("{name} took the magic fruit."),
+            (OfferKind::MagicFruit, false) => {
+                format!("{name} said no thanks to the magic fruit this time.")
+            }
         };
         window.note_offer(creature_id, note);
     }

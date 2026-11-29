@@ -476,3 +476,89 @@ fn the_overlay_and_the_click_proxy_draw_a_floating_companion_where_it_floats() {
         "its feet stay on the floor"
     );
 }
+
+/// A magic fruit held out is the companion's to take or leave. Taken, it is eaten as a star fruit
+/// and a spell follows as it does for one found; nobody else can be given one meanwhile, nor the
+/// same companion another while the spell lasts; and the next fruit to ripen by itself ripens
+/// when it was going to.
+#[test]
+fn a_magic_fruit_held_out_and_taken_casts_a_spell_and_leaves_the_next_one_ripening() {
+    let desktop = desktop();
+    let (mut taken, mut spells) = (0, 0);
+    for seed in 1..=16_u8 {
+        let mut world = colony(seed);
+        run(&mut world, &desktop, 1.0);
+        let (id, other) = (world.save.creatures[0].id, world.save.creatures[1].id);
+        let ripe_in = world.magic.ripe_in;
+        assert!(
+            world.handle_command(WorldCommand::OfferMagicFruit { creature_id: id }, &desktop),
+            "seed {seed}: it can be held out"
+        );
+        // A timid one takes a beat to answer.
+        run(&mut world, &desktop, 2.0);
+        if world.magic.eating() != Some(id) {
+            assert!(spell(&world, 0).is_none(), "seed {seed}: it said no");
+            continue;
+        }
+        taken += 1;
+        assert_eq!(
+            world.save.creatures[0].state.meal.map(|meal| meal.food),
+            Some(Food::Starfruit),
+            "seed {seed}"
+        );
+        assert!(
+            !world.handle_command(
+                WorldCommand::OfferMagicFruit { creature_id: other },
+                &desktop
+            ),
+            "seed {seed}: one magic fruit at a time"
+        );
+        for _ in 0..800 {
+            run(&mut world, &desktop, 0.05);
+            if world.magic.eating().is_none() {
+                break;
+            }
+        }
+        assert!(world.magic.eating().is_none(), "seed {seed}: the meal ends");
+        if spell(&world, 0).is_some() {
+            spells += 1;
+            assert!(
+                !world.handle_command(WorldCommand::OfferMagicFruit { creature_id: id }, &desktop),
+                "seed {seed}: not another while the spell lasts"
+            );
+        }
+        assert!(
+            world.magic.ripe_in <= ripe_in && world.magic.ripe_in > ripe_in - 90.0,
+            "seed {seed}: the next one ripens when it was going to"
+        );
+    }
+    assert!(taken >= 4, "taken {taken} times of 16");
+    assert!(spells >= 2, "{spells} spells from {taken} fruit");
+}
+
+/// A magic fruit cannot be held out where a spell could not be cast or kept: while the colony is
+/// paused, hidden or in quiet mode, or to somebody who is not one of the colony's own.
+#[test]
+fn a_magic_fruit_is_not_held_out_where_no_spell_could_be_kept() {
+    let desktop = desktop();
+    let offer = |world: &mut World, id| {
+        world.handle_command(WorldCommand::OfferMagicFruit { creature_id: id }, &desktop)
+    };
+    let mut world = colony(5);
+    run(&mut world, &desktop, 1.0);
+    let id = world.save.creatures[0].id;
+    world.save.settings.paused = true;
+    assert!(!offer(&mut world, id), "paused");
+    world.save.settings.paused = false;
+    world.save.settings.visible = false;
+    assert!(!offer(&mut world, id), "hidden");
+    world.save.settings.visible = true;
+    world.save.companion.quiet_until = Some(world.save.maximum_seen_utc + Duration::hours(1));
+    assert!(!offer(&mut world, id), "quiet mode");
+    world.save.companion.quiet_until = None;
+    assert!(!offer(&mut world, 0xdead_beef), "nobody by that name");
+    cast(&mut world, 0, MagicKind::Shimmer);
+    assert!(!offer(&mut world, id), "under a spell already");
+    world.save.creatures[0].state.magic = None;
+    assert!(offer(&mut world, id), "and otherwise it can be");
+}

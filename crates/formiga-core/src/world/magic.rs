@@ -29,6 +29,9 @@ pub(super) struct MagicFruit {
     pub(super) ripe_in: f32,
     /// Who is eating a magic fruit now, and how far through it they had got by the last tick.
     eating: Option<(CreatureId, f32)>,
+    /// Whether the fruit being eaten was held out by the person at the desk rather than found.
+    /// One given leaves the next one's ripening exactly where it was.
+    given: bool,
     rng: ChaCha12Rng,
 }
 
@@ -38,6 +41,7 @@ impl MagicFruit {
         Self {
             ripe_in: rng.random_range(MAGIC.ripe_after_secs),
             eating: None,
+            given: false,
             rng,
         }
     }
@@ -100,10 +104,51 @@ impl World {
         self.carry_spells(dt, lively);
     }
 
+    /// Whether a magic fruit can be held out to this companion: one of the colony's own, out on
+    /// the desktop where a spell could be cast and kept, not under one already, and with nobody
+    /// else part-way through a magic fruit. A visitor is never offered one: a spell is the
+    /// colony's own to carry.
+    pub(super) fn magic_fruit_can_be_given(&self, id: CreatureId) -> bool {
+        self.magic_lively()
+            && self.magic.eating.is_none()
+            && self
+                .save
+                .creatures
+                .iter()
+                .find(|creature| creature.id == id)
+                .is_some_and(|creature| {
+                    creature.state.magic.is_none()
+                        && !creature.state.indoors
+                        && creature.state.arrival_delay_secs <= 0.0
+                })
+    }
+
+    /// The meal a companion has just sat down to, having taken a magic fruit held out to it, is
+    /// a star fruit, `seconds` long. The spell follows as it does for one it found.
+    pub(super) fn give_magic_fruit(&mut self, id: CreatureId, seconds: f32) {
+        let Some(creature) = self.save.creatures.iter_mut().find(|c| c.id == id) else {
+            return;
+        };
+        if creature.state.action != ActionKind::Eat {
+            return;
+        }
+        let appetite = meals::appetite(creature);
+        let mut meal = Meal::plan(
+            Food::Starfruit,
+            seconds.clamp(1.0, 30.0),
+            appetite,
+            &mut self.magic.rng,
+        );
+        meal.action_mark = creature.state.action_elapsed;
+        creature.state.meal = Some(meal);
+        self.magic.eating = Some((id, 0.0));
+        self.magic.given = true;
+    }
+
     /// Lets go of every spell and any magic meal: the colony is being settled. The fruit being
     /// eaten is simply a meal like any other from here on.
     pub(super) fn end_all_magic(&mut self) {
-        if self.magic.eating.take().is_some() {
+        if self.magic.eating.take().is_some() && !std::mem::take(&mut self.magic.given) {
             self.magic.ripe_in = self.magic.rng.random_range(MAGIC.retry_secs);
         }
         for creature in &mut self.save.creatures {
@@ -140,6 +185,7 @@ impl World {
         meal.action_mark = old.action_mark;
         self.save.creatures[index].state.meal = Some(meal);
         self.magic.eating = Some((id, 0.0));
+        self.magic.given = false;
         self.show_bubble(id, BubbleIcon::Surprise);
     }
 
@@ -151,6 +197,7 @@ impl World {
         };
         let Some(index) = self.save.creatures.iter().position(|c| c.id == id) else {
             self.magic.eating = None;
+            self.magic.given = false;
             return;
         };
         let state = &self.save.creatures[index].state;
@@ -163,6 +210,8 @@ impl World {
             return;
         }
         self.magic.eating = None;
+        // A fruit that was given leaves the next one to ripen when it was going to.
+        let given = std::mem::take(&mut self.magic.given);
         let held = self
             .interaction
             .as_ref()
@@ -175,10 +224,14 @@ impl World {
                 ActionKind::Dragged | ActionKind::Tossed | ActionKind::Sleep
             );
         if !finished {
-            self.magic.ripe_in = self.magic.rng.random_range(MAGIC.retry_secs);
+            if !given {
+                self.magic.ripe_in = self.magic.rng.random_range(MAGIC.retry_secs);
+            }
             return;
         }
-        self.magic.ripe_in = self.magic.rng.random_range(MAGIC.ripe_after_secs);
+        if !given {
+            self.magic.ripe_in = self.magic.rng.random_range(MAGIC.ripe_after_secs);
+        }
         let creature = &self.save.creatures[index];
         let weights = leanings(&creature.personality, &creature.traits());
         let total: f32 = weights.iter().sum();
