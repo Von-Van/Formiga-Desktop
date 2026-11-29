@@ -469,7 +469,8 @@ fn a_menu_holds_still_over_fidgets_and_is_big_enough_at_small() {
         (BodyClip::Gesture(formiga_core::Gesture::Shake), 1),
     ];
     let scale = 3;
-    let (scene_w, scene_h) = (80 * scale, 100 * scale);
+    // Wide enough for a member's strip of five cells with room either side.
+    let (scene_w, scene_h) = (96 * scale, 100 * scale);
     let ground = 90 * scale;
     let width = scene_w * poses.len() as i32;
     let mut sheet = Canvas::new(width as u32, (scene_h * 2) as u32);

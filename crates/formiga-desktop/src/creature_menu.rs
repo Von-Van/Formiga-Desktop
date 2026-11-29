@@ -117,18 +117,21 @@ pub enum MenuDismissal {
     Answered,
 }
 
-/// The four items a creature's menu offers. Every creature's menu has exactly four, so the strip
-/// is always the same size for the same kind of creature and the icons never shuffle under a cursor
-/// already on its way. A house's has two of its own: see [`house_items`].
-pub fn menu_items(target: MenuTarget, visitor_can_stay: bool) -> [MenuIcon; 4] {
+/// The items a creature's menu offers: five for one of the colony's own, with a magic fruit
+/// beside the snack and the toy, and four for a visitor, who is never under a spell. Every menu
+/// of one kind has the same number, so the strip is always the same size for the same kind of
+/// creature and the icons never shuffle under a cursor already on its way. A house's has two of
+/// its own: see [`house_items`].
+pub fn menu_items(target: MenuTarget, visitor_can_stay: bool) -> Vec<MenuIcon> {
     match target {
-        MenuTarget::Member | MenuTarget::House | MenuTarget::Wonder => [
+        MenuTarget::Member | MenuTarget::House | MenuTarget::Wonder => vec![
             MenuIcon::Snack,
             MenuIcon::Toy,
+            MenuIcon::MagicFruit,
             MenuIcon::Home,
             MenuIcon::Profile,
         ],
-        MenuTarget::Guest => [
+        MenuTarget::Guest => vec![
             MenuIcon::Snack,
             MenuIcon::Toy,
             if visitor_can_stay {
@@ -560,7 +563,7 @@ impl CreatureMenu {
         monitor_id: MonitorId,
         settings_focused: bool,
     ) -> Self {
-        let items = menu_items(target, visitor_can_stay).to_vec();
+        let items = menu_items(target, visitor_can_stay);
         Self {
             creature_id,
             target,
@@ -675,7 +678,7 @@ impl CreatureMenu {
     }
 
     /// Open a strip beside the menu holding `items`, or close the one that is open. A strip needs
-    /// between two and four items; anything else opens nothing. Returns whether one is open now.
+    /// between two and five items; anything else opens nothing. Returns whether one is open now.
     /// The strip's own labels hang where the menu's row of labels would, so that row goes.
     pub fn toggle_side(&mut self, items: &[MenuIcon]) -> bool {
         self.revealing = 0.0;
@@ -1011,10 +1014,15 @@ mod tests {
             [
                 MenuIcon::Snack,
                 MenuIcon::Toy,
+                MenuIcon::MagicFruit,
                 MenuIcon::Home,
                 MenuIcon::Profile
             ]
         );
+        // A visitor is never under a spell, so it is not offered a magic fruit.
+        for can_stay in [true, false] {
+            assert!(!menu_items(MenuTarget::Guest, can_stay).contains(&MenuIcon::MagicFruit));
+        }
         assert_eq!(
             menu_items(MenuTarget::Member, true),
             menu_items(MenuTarget::Member, false),
@@ -1045,14 +1053,15 @@ mod tests {
                 menu_items(MenuTarget::Guest, false)[index]
             );
         }
-        // Every menu is four cells, so every strip is the frame the atlas has for four.
-        for items in [
-            menu_items(MenuTarget::Member, false),
-            menu_items(MenuTarget::Guest, true),
-            menu_items(MenuTarget::Guest, false),
+        // A member's menu is five cells and a guest's four, so every strip is a frame the atlas
+        // has.
+        for (items, cells) in [
+            (menu_items(MenuTarget::Member, false), 5),
+            (menu_items(MenuTarget::Guest, true), 4),
+            (menu_items(MenuTarget::Guest, false), 4),
         ] {
             let layout = MenuLayout::new(&items);
-            assert_eq!(layout.len(), 4);
+            assert_eq!(layout.len(), cells);
             assert!(!layout.is_empty());
         }
     }
@@ -1280,10 +1289,10 @@ mod tests {
     fn hovering_a_cell_redraws_once_and_names_the_item() {
         let mut menu = open();
         let creature = Point { x: 900.0, y: 648.0 };
-        let over = cell_centre(&menu, 2);
+        let over = cell_centre(&menu, 3);
         let first = menu.track(0.05, Some(over), creature);
         assert!(first.redraw, "the highlight has just appeared");
-        assert_eq!(menu.hovered(), Some(2));
+        assert_eq!(menu.hovered(), Some(3));
         assert_eq!(menu.item_at(over), Some(MenuIcon::Home));
         // Staying still is not a change, so the overlay is not asked to draw again.
         assert!(!menu.track(0.05, Some(over), creature).redraw);
@@ -1547,10 +1556,10 @@ mod tests {
     fn with_the_houses_out_home_becomes_moment_in_the_same_cell() {
         let plain = CreatureMenu::new(7, MenuTarget::Member, false, 1, false);
         let moments = CreatureMenu::new(7, MenuTarget::Member, false, 1, false).offering_moments();
-        assert_eq!(plain.layout().item(2), Some(MenuIcon::Home));
-        assert_eq!(moments.layout().item(2), Some(MenuIcon::Moment));
+        assert_eq!(plain.layout().item(3), Some(MenuIcon::Home));
+        assert_eq!(moments.layout().item(3), Some(MenuIcon::Moment));
         assert_eq!(plain.layout().size(), moments.layout().size());
-        for index in [0, 1, 3] {
+        for index in [0, 1, 2, 4] {
             assert_eq!(plain.layout().item(index), moments.layout().item(index));
             assert_eq!(plain.layout().cell(index), moments.layout().cell(index));
         }
@@ -1618,7 +1627,7 @@ mod tests {
         assert!(!menu.toggle_side(&moments));
         assert!(menu.side().is_none());
         assert_eq!(menu.click_area(), Some(menu_body));
-        // A strip needs two to four items.
+        // A strip needs two to five items.
         assert!(!menu.toggle_side(&[MenuIcon::Stop]));
         assert!(menu.side().is_none());
     }
@@ -1721,7 +1730,7 @@ mod tests {
         // The open's own sync: no time has passed.
         menu.track(0.0, Some(beside), creature);
         let row = menu.label_row().expect("every label on the first frame");
-        assert_eq!(row.tabs().count(), 4);
+        assert_eq!(row.tabs().count(), 5);
         let mut elapsed = 0.0;
         let mut redraws = 0;
         while menu.label_row().is_some() {
@@ -1819,6 +1828,7 @@ mod tests {
             [
                 MenuIcon::Snack,
                 MenuIcon::Toy,
+                MenuIcon::MagicFruit,
                 MenuIcon::Out,
                 MenuIcon::Profile
             ]
