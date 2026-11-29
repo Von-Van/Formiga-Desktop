@@ -568,4 +568,36 @@ fn a_household_says_how_each_pair_stands_and_what_one_feels_about_another() {
         .unwrap()
         .felt_by = None;
     assert!(unnamed.validate().is_err());
+
+    // A one-sided word from a newer Desktop that this build does not know still reads: as
+    // `Unknown`, with who feels it kept. Somebody outside the pair feeling it is still refused,
+    // and so is a word this build knows to be shared with somebody named as feeling it.
+    let mut newer: serde_json::Value = serde_json::from_slice(&encode(&shy).unwrap()).unwrap();
+    let pairs = newer["standings"].as_array_mut().unwrap();
+    let pair = pairs
+        .iter_mut()
+        .find(|pair| pair["standing"] == "shy_of")
+        .unwrap();
+    pair["standing"] = "sweet_on".into();
+    let read: HomeSnapshot = decode(&serde_json::to_vec(&newer).unwrap()).unwrap();
+    let stands = read.standing(little, friend).unwrap();
+    assert_eq!(stands.standing, HomeStanding::Unknown);
+    assert_eq!(stands.felt_by, Some(little));
+    assert!(!stands.standing.uneasy() && !stands.standing.one_sided());
+    let mut outsider = read.clone();
+    outsider
+        .standings
+        .iter_mut()
+        .find(|pair| pair.standing == HomeStanding::Unknown)
+        .unwrap()
+        .felt_by = Some(TravelerId(u64::MAX));
+    assert!(outsider.validate().is_err());
+    let mut shared = shy.clone();
+    let friends = shared
+        .standings
+        .iter_mut()
+        .find(|pair| !pair.standing.one_sided())
+        .unwrap();
+    friends.felt_by = Some(friends.a);
+    assert!(shared.validate().is_err());
 }

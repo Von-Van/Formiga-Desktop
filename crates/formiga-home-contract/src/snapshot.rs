@@ -366,8 +366,13 @@ impl HomeDocument for HomeSnapshot {
         }
         let mut stood = BTreeSet::new();
         for pair in &self.standings {
+            // A word this build does not know may still name who feels it: a newer Desktop's
+            // one-sided word reads as `Unknown` rather than refusing the whole household.
             let named = match pair.felt_by {
-                Some(who) => pair.standing.one_sided() && (who == pair.a || who == pair.b),
+                Some(who) => {
+                    (pair.standing.one_sided() || pair.standing == HomeStanding::Unknown)
+                        && (who == pair.a || who == pair.b)
+                }
                 None => !pair.standing.one_sided(),
             };
             if pair.a >= pair.b
