@@ -19,8 +19,14 @@ over to keep it company, and everyone waves it off. Once every few days a meal t
 glowing star fruit, and whoever eats it floats, bounces, zooms about or twinkles for a minute or
 two. Companions notice the desktop: they point at a window, peer round the end of a ledge, sit on
 a window's top, cheer a friend's climb, flinch when one falls, and now and then give a friend a
-playful push off a low ledge. Formiga Hill and Home 0.69.0 keep working with every colony as it
-is today; a companion with one of the new parts needs a Hill and Home from this release to visit.
+playful push off a low ledge. And companions feel things about one another: one can grow shy of
+a boisterous friend or cross with a pushy one without the other feeling the same, and it shows in
+a huff, a turned back or a hide behind the paws until they make it up. A close friend stands up
+for one who gets pranked, best friends dance when they meet again, and rivals square up. The
+Journal opens at a list of its sections, and a magic fruit can be held out to a companion from its
+right-click menu. Formiga Hill and Home 0.69.0 keep working with every colony as it is today; a
+companion with one of the new parts needs a Hill and Home from this release to visit, and a house
+where somebody is shy of or cross with a housemate needs a Home from this release to open.
 Once this release has opened your colony, an older Formiga can't open it.
 
 ## New in 0.69.0
