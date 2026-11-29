@@ -4,6 +4,7 @@
 //! changes the world exactly as the same lines did inline, so a colony lives the same life.
 
 use super::*;
+use crate::Chemistry;
 
 /// What every creature's step shares within one tick.
 #[derive(Clone, Copy)]
@@ -412,7 +413,12 @@ impl World {
             nearest_creature_distance: nearest.map(|item| item.0),
             nearest_creature_position: nearest.map(|item| item.1),
             nearest_creature_id: nearest.map(|item| item.2),
-            bond: preferred_bond_context(creature, creature_views, relationship_views),
+            bond: preferred_bond_context(
+                creature,
+                creature_views,
+                relationship_views,
+                self.feelings.focus_of(creature.id),
+            ),
             on_window_ledge: creature.state.surface.kind == SurfaceKind::WindowLedge,
             // Filled in where the action is chosen, which is this field's only reader.
             // Searching the desktop for a ledge is the most expensive question in this
@@ -445,7 +451,7 @@ impl World {
         if let Some(bond) = context.bond
             && bond.target_action == ActionKind::Tossed
             && bond.relationship.affinity >= 128
-            && bond.relationship.avoidance < 192
+            && bond.relationship.aversion(creature.id) < 192
             && self
                 .reacted_to_toss
                 .insert((creature.id, bond.target_creature))
@@ -563,13 +569,25 @@ impl World {
                     self.bond_plans.remove(&creature.id);
                 }
             } else if !plan.approaching && old == plan.final_action {
+                // A game between two touchy ones now and then ends in a squabble.
+                let mut experience = plan.experience;
+                if experience == RelationshipExperience::PositivePlay
+                    && let Some(partner) = creature_views.iter().find(|c| c.id == plan.target)
+                {
+                    let spark = Chemistry::between(creature, partner).spark();
+                    if spark >= 0.3 && self.feelings.chance(spark * 0.2) {
+                        experience = RelationshipExperience::Squabble;
+                    }
+                }
+                // A hello turned away is the doing of the one who turned it away.
+                let (a, b) = if experience == RelationshipExperience::Snubbed {
+                    (plan.target, creature.id)
+                } else {
+                    (creature.id, plan.target)
+                };
                 Self::emit(
                     &mut self.events,
-                    WorldEvent::BondInteraction {
-                        a: creature.id,
-                        b: plan.target,
-                        experience: plan.experience,
-                    },
+                    WorldEvent::BondInteraction { a, b, experience },
                 );
                 self.bond_plans.remove(&creature.id);
             } else {
@@ -593,10 +611,27 @@ impl World {
                 .get(&creature.id)
                 .is_some_and(|timers| timers.dangle_remaining <= 0.0);
         let mut scheduled_ambient = continuing_plan;
+        // Somebody it would rather not be near is standing close, and it takes itself off: at
+        // once if it has just started at them, and otherwise the likelier the more it minds.
+        let flinched_from = self.feelings.take_retreat(creature.id);
+        if selected_choice.is_none()
+            && creature.state.surface.kind == SurfaceKind::ScreenFloor
+            && let Some((from, strength, point)) =
+                feelings::wide_berth(creature, creature_views, relationship_views, frame_width)
+            && (flinched_from == Some(from)
+                || rng.random_bool(f64::from(0.3 + f32::from(strength) / 255.0 * 0.5)))
+        {
+            selected_choice = Some(ActionChoice {
+                action: ActionKind::Traverse,
+                target_creature: None,
+                target_point: Some(point),
+            });
+            scheduled_ambient = true;
+        }
         if selected_choice.is_none()
             && self.pending_home_greetings.remove(&creature.id)
             && let Some(bond) = context.bond
-            && bond.relationship.avoidance < 160
+            && bond.relationship.aversion(creature.id) < 160
             && bond_target_point(
                 creature,
                 creature_views,
@@ -617,7 +652,7 @@ impl World {
             && let Some(bond) = context.bond
             && bond.target_action == ActionKind::ClimbWindow
             && bond.relationship.familiarity >= 64
-            && bond.relationship.avoidance < 160
+            && bond.relationship.aversion(creature.id) < 160
             && rng.random_ratio(1, 2)
             && self
                 .watched_climb
@@ -637,7 +672,7 @@ impl World {
                 ActionKind::SoloPlay | ActionKind::SocialPlay
             )
             && bond.relationship.playfulness >= 96
-            && bond.relationship.avoidance < 192
+            && bond.relationship.aversion(creature.id) < 192
             && rng.random_ratio(1, 3)
         {
             selected_choice = Some(ActionChoice {
@@ -669,12 +704,50 @@ impl World {
                 scheduled_ambient = true;
             }
         }
+        // Something between it and somebody nearby, and it goes over to make it up: the more
+        // affectionate it is, the sooner. Whether the other lets it is theirs to say
+        // (`feelings.rs`).
+        if selected_choice.is_none()
+            && let Some((other, point)) = feelings::someone_to_make_up_with(
+                creature,
+                creature_views,
+                relationship_views,
+                &self.feelings,
+            )
+            && rng.random_bool(f64::from(
+                0.04 + creature.temperament().axes.affection.clamp(0.0, 1.0) * 0.12,
+            ))
+            && bond_target_point(
+                creature,
+                creature_views,
+                other,
+                ActionKind::Greet,
+                frame_width,
+            )
+            .is_some()
+        {
+            self.feelings.begin_mending(creature.id, other);
+            selected_choice = Some(ActionChoice {
+                action: ActionKind::Greet,
+                target_creature: Some(other),
+                target_point: Some(point),
+            });
+            explicit_experience = Some(RelationshipExperience::MadeUp);
+            scheduled_ambient = true;
+        }
+        // With something already between them, two standing close may squabble over nothing:
+        // the likelier the more there is between them and the touchier the pair.
         if selected_choice.is_none()
             && let Some(bond) = context.bond
             && bond.distance < 180.0
-            && bond.relationship.avoidance >= 96
-            && bond.relationship.playfulness >= 48
-            && rng.random_ratio(1, 48)
+            && bond.relationship.tension() >= feelings::SQUABBLE_TENSION
+            && bond.relationship.wariness_of(creature.id) < FEELING_SHOWS
+            && let Some(partner) = creature_views.iter().find(|c| c.id == bond.target_creature)
+            && rng.random_bool(f64::from(
+                f32::from(bond.relationship.tension()) / 255.0
+                    * 0.1
+                    * (0.5 + Chemistry::between(creature, partner).spark() * 2.0).min(1.5),
+            ))
         {
             selected_choice = Some(ActionChoice {
                 action: ActionKind::SocialPlay,
@@ -704,17 +777,44 @@ impl World {
                 &self.save.companion.scrapbook,
             );
             self.discovery_remaining = self.ambient_rng.random_range(FINDS.desktop_interval_secs);
+            // A find is a fine thing to make it up with; otherwise it goes to a friend.
+            let peace_offering = feelings::someone_to_make_up_with(
+                creature,
+                creature_views,
+                relationship_views,
+                &self.feelings,
+            )
+            .filter(|(other, _)| {
+                bond_target_point(
+                    creature,
+                    creature_views,
+                    *other,
+                    ActionKind::PresentDiscovery,
+                    frame_width,
+                )
+                .is_some()
+            });
             let bond = context.bond.filter(|bond| {
                 bond.relationship.affinity >= 96
                     && bond.relationship.familiarity >= 48
-                    && bond.relationship.avoidance < 160
+                    && bond.relationship.aversion(creature.id) < 160
             });
-            selected_choice = Some(ActionChoice {
-                action: ActionKind::PresentDiscovery,
-                target_creature: bond.map(|bond| bond.target_creature),
-                target_point: bond.map(|bond| bond.target_position),
-            });
-            explicit_experience = bond.map(|_| RelationshipExperience::BroughtDiscovery);
+            if let Some((other, point)) = peace_offering {
+                self.feelings.begin_mending(creature.id, other);
+                selected_choice = Some(ActionChoice {
+                    action: ActionKind::PresentDiscovery,
+                    target_creature: Some(other),
+                    target_point: Some(point),
+                });
+                explicit_experience = Some(RelationshipExperience::MadeUp);
+            } else {
+                selected_choice = Some(ActionChoice {
+                    action: ActionKind::PresentDiscovery,
+                    target_creature: bond.map(|bond| bond.target_creature),
+                    target_point: bond.map(|bond| bond.target_position),
+                });
+                explicit_experience = bond.map(|_| RelationshipExperience::BroughtDiscovery);
+            }
             scheduled_ambient = true;
         }
         if selected_choice.is_none()

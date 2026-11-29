@@ -14,6 +14,7 @@ mod discovery;
 mod echo_fox;
 mod edges;
 mod experience;
+mod feelings;
 mod habits;
 mod hangouts;
 mod home;

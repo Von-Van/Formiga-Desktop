@@ -2073,20 +2073,27 @@ pub(crate) fn activity_label(action: ActionKind) -> &'static str {
 
 /// How two companions get along, read from nothing but their shared record, in the order the
 /// colony page lists them: a pair keeping its distance first, since that is the thing worth
-/// noticing, then close friends, then playmates, then everyone still getting acquainted. The
-/// thresholds are the ones `bond_label` and `play_label` already describe a bond with.
+/// noticing, then a pair with something between them — one shy of the other or cross with it,
+/// or the two given to squabbling — then close friends, then playmates, then everyone still
+/// getting acquainted. The thresholds are the ones `clubhouse::story::friend_word` words a pair
+/// with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Standing {
+enum Heading {
     Distant,
+    Uneasy,
     Close,
     Playmates,
     Acquainting,
 }
 
-impl Standing {
+impl Heading {
     fn of(relationship: &formiga_core::CreatureRelationship) -> Self {
-        if relationship.avoidance >= 160 {
+        use formiga_core::{FEELING_SHOWS, FEELING_STRONG};
+        let r = relationship;
+        if r.avoidance >= 160 || r.aversion(r.a).min(r.aversion(r.b)) >= FEELING_STRONG {
             Self::Distant
+        } else if r.aversion(r.a).max(r.aversion(r.b)) >= FEELING_SHOWS || r.tension() >= 40 {
+            Self::Uneasy
         } else if relationship.affinity >= 112 {
             Self::Close
         } else if relationship.playfulness >= 72 {
@@ -2100,7 +2107,7 @@ impl Standing {
 /// Two companions, named in colony order, and how they get along.
 #[derive(Clone, Copy, Debug)]
 struct PairStanding {
-    standing: Standing,
+    standing: Heading,
     a: CreatureId,
     b: CreatureId,
     relationship: formiga_core::CreatureRelationship,
@@ -2120,7 +2127,7 @@ fn colony_standings(
                 .copied()
                 .unwrap_or_default();
             pairs.push(PairStanding {
-                standing: Standing::of(&relationship),
+                standing: Heading::of(&relationship),
                 a: a.id,
                 b: b.id,
                 relationship,
@@ -2130,8 +2137,9 @@ fn colony_standings(
     pairs.sort_by_key(|pair| {
         (
             pair.standing,
-            std::cmp::Reverse(if pair.standing == Standing::Distant {
-                i16::from(pair.relationship.avoidance)
+            std::cmp::Reverse(if pair.standing <= Heading::Uneasy {
+                let r = &pair.relationship;
+                i16::from(r.aversion(r.a).max(r.aversion(r.b)))
             } else {
                 pair.relationship.closeness()
             }),
@@ -2170,7 +2178,7 @@ fn colony_spread(
     clubhouse::today::TodayState::right_now(ui, shell, save, now, &today, &mut here);
     let pairs: Vec<PairStanding> = colony_standings(creatures, relationships)
         .into_iter()
-        .filter(|pair| pair.standing != Standing::Acquainting)
+        .filter(|pair| pair.standing != Heading::Acquainting)
         .take(6)
         .collect();
     ui.add_space(12.0);
@@ -2193,6 +2201,17 @@ fn colony_spread(
             creatures.iter().find(|c| c.id == pair.b),
         ) else {
             continue;
+        };
+        // Where one feels something the other does not, that one is named first, so the row
+        // reads the way round it is: "Sprig · shy of · Bramble".
+        let (a, b) = if clubhouse::story::one_sided_word(clubhouse::story::friend_word(
+            b,
+            a,
+            &pair.relationship,
+        )) {
+            (b, a)
+        } else {
+            (a, b)
         };
         let word = clubhouse::story::friend_word(a, b, &pair.relationship);
         clubhouse::journal::ruled_row(ui, |ui| {

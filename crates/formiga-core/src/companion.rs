@@ -45,6 +45,11 @@ pub enum JournalMoment {
     /// A match in Formiga Battle, in the line Battle wrote for it: one line of plain text
     /// (`is_battle_line`), since the match's team and opponents are Battle's to name.
     Battle(String),
+    /// Two companions fell out: there is a good deal between them just now. The entry's
+    /// companion is one of the two and this names the other.
+    FellOut(CreatureId),
+    /// The entry's companion went to this one to make it up, and was let.
+    MadeUp(CreatureId),
 }
 
 /// How many moments the journal holds on to past their turn to roll out because they are the
@@ -73,6 +78,8 @@ impl JournalMoment {
                 | Self::Wonder(_)
                 | Self::Trip
                 | Self::Battle(_)
+                | Self::FellOut(_)
+                | Self::MadeUp(_)
         )
     }
 
@@ -80,7 +87,7 @@ impl JournalMoment {
     pub const fn kind(&self) -> MomentKind {
         match self {
             Self::Arrival => MomentKind::Arrivals,
-            Self::Friendship(_) => MomentKind::Friendships,
+            Self::Friendship(_) | Self::FellOut(_) | Self::MadeUp(_) => MomentKind::Friendships,
             Self::Discovery | Self::Wonder(_) => MomentKind::Finds,
             Self::Preference(_) | Self::Habit(_) | Self::NewLook => MomentKind::Ways,
             Self::Ritual(_) | Self::Trip | Self::Battle(_) => MomentKind::Together,

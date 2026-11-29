@@ -559,6 +559,7 @@ impl World {
         self.calm_proximity_seconds
             .retain(|(a, b), _| *a != creature_id && *b != creature_id);
         self.pending_home_greetings.remove(&creature_id);
+        self.feelings.forget(creature_id);
         self.reacted_to_toss
             .retain(|(actor, target)| *actor != creature_id && *target != creature_id);
         self.watched_climb

@@ -13,7 +13,8 @@ use formiga_core::BubbleIcon;
 pub(crate) fn moment_icon(moment: &JournalMoment) -> BubbleIcon {
     match moment {
         JournalMoment::Arrival | JournalMoment::HouseVisit => BubbleIcon::Home,
-        JournalMoment::Friendship(_) => BubbleIcon::Heart,
+        JournalMoment::Friendship(_) | JournalMoment::MadeUp(_) => BubbleIcon::Heart,
+        JournalMoment::FellOut(_) => BubbleIcon::Grumble,
         JournalMoment::Discovery
         | JournalMoment::Object(_)
         | JournalMoment::Decoration(_)
@@ -42,7 +43,7 @@ pub(crate) fn shared_icon(kind: formiga_core::SharedMomentKind) -> BubbleIcon {
         SharedMomentKind::Gift => BubbleIcon::Sparkle,
         SharedMomentKind::Greeting => BubbleIcon::Hello,
         SharedMomentKind::Calm => BubbleIcon::Music,
-        SharedMomentKind::Squabble => BubbleIcon::Grumble,
+        SharedMomentKind::Squabble | SharedMomentKind::Upset => BubbleIcon::Grumble,
     }
 }
 

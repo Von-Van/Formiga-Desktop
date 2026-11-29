@@ -305,4 +305,37 @@ fn describe(snapshot: &HomeSnapshot) {
         snapshot.visitors.len(),
         snapshot.inventory.len()
     );
+    // Since household version 14: how each pair stands, and who feels what about whom.
+    let name = |id: TravelerId| {
+        snapshot
+            .resident(id)
+            .or_else(|| snapshot.visitor(id))
+            .map_or("someone", |traveler| traveler.name.as_str())
+    };
+    for pair in &snapshot.standings {
+        let (first, second) = match pair.felt_by {
+            Some(who) if who == pair.b => (pair.b, pair.a),
+            _ => (pair.a, pair.b),
+        };
+        println!(
+            "  {} and {}: {:?}{}",
+            name(first),
+            name(second),
+            pair.standing,
+            if pair.felt_by.is_some() {
+                format!(", felt by {}", name(first))
+            } else {
+                String::new()
+            }
+        );
+    }
+    for feeling in &snapshot.feelings {
+        println!(
+            "  {} about {}: wariness {:?}, crossness {:?}",
+            name(feeling.who),
+            name(feeling.about),
+            feeling.wariness,
+            feeling.irritation
+        );
+    }
 }

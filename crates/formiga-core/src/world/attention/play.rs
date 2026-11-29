@@ -356,8 +356,12 @@ impl World {
             && (a.state.position.y - b.state.position.y).abs() < 4.0
             && (nearest * scale..=180.0 * scale)
                 .contains(&a.state.position.distance(b.state.position))
+            // Two keeping their distance do not play, and nor does one too wary of the other.
+            // Being cross is no bar: that is what a contest is for.
             && !self.save.relationships.iter().any(|r| {
-                ((r.a == a.id && r.b == b.id) || (r.a == b.id && r.b == a.id)) && r.avoidance >= 128
+                ((r.a == a.id && r.b == b.id) || (r.a == b.id && r.b == a.id))
+                    && (r.avoidance >= 128
+                        || r.wariness[0].max(r.wariness[1]) >= crate::FEELING_STRONG)
             })
     }
 
@@ -372,7 +376,9 @@ impl World {
             + invitee.state.drives.boredom * 0.1
             + bond.map_or(0.0, |b| f32::from(b.affinity) / 255.0 * 0.2)
             - invitee.state.drives.sleep_pressure * 0.4
-            - bond.map_or(0.0, |b| f32::from(b.avoidance) / 255.0 * 0.3);
+            - bond.map_or(0.0, |b| {
+                f32::from(b.avoidance.max(b.wariness_of(invitee.id))) / 255.0 * 0.3
+            });
         // A competitive one takes up a contest it would otherwise be too idle for, and a shy one
         // would rather not be seen playing.
         let traits = invitee.traits();
@@ -381,6 +387,18 @@ impl World {
             kind,
             Kind::Race | Kind::JumpContest | Kind::Tag | Kind::Chase | Kind::Hill | Kind::Tug
         );
+        // Rivals — a pair that plays a good deal and is cross with each other both ways — never
+        // pass up the chance to settle it; anything gentler, one that is cross would rather not.
+        let cross = bond.map_or(0, |b| b.irritation_of(invitee.id));
+        let rivals = bond.is_some_and(|b| {
+            b.playfulness >= 72 && b.irritation[0].min(b.irritation[1]) >= crate::FEELING_SHOWS / 2
+        });
+        let appetite = appetite
+            + if contest && rivals {
+                0.3
+            } else {
+                -f32::from(cross) / 255.0 * 0.3
+            };
         let temperament = if contest && has(&[Trait::Competitive]) {
             0.35
         } else {
@@ -655,6 +673,23 @@ impl World {
         };
         // An invitation may be declined; that pair is then left alone for a while.
         if !self.accepts(invitee, initiator, e.kind) {
+            // A no from one that would rather keep away from whoever asked is a snub.
+            let snub = self.save.relationships.iter().any(|r| {
+                r.contains(invitee.id)
+                    && r.contains(initiator.id)
+                    && r.aversion(invitee.id) >= crate::FEELING_SHOWS / 2
+            });
+            if snub {
+                let (a, b) = (invitee.id, initiator.id);
+                Self::emit(
+                    &mut self.events,
+                    WorldEvent::BondInteraction {
+                        a,
+                        b,
+                        experience: RelationshipExperience::Snubbed,
+                    },
+                );
+            }
             self.attention.play.refuse(e.pair, DECLINED_SECONDS);
             self.attention.play.cooldown = 12.0;
             return;

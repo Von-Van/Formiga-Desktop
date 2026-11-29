@@ -457,6 +457,20 @@ pub fn moment_text(save: &SaveFile, entry: &JournalEntry) -> String {
                 .find(|c| c.id == friend_id)
                 .map_or("a past companion", |c| c.name.as_str())
         ),
+        JournalMoment::FellOut(other) => format!(
+            "{name} and {} fell out",
+            save.creatures
+                .iter()
+                .find(|c| c.id == other)
+                .map_or("a past companion", |c| c.name.as_str())
+        ),
+        JournalMoment::MadeUp(other) => format!(
+            "{name} made it up with {}",
+            save.creatures
+                .iter()
+                .find(|c| c.id == other)
+                .map_or("a past companion", |c| c.name.as_str())
+        ),
         // Named where the scrapbook kept it as the same companion's first find of its kind.
         JournalMoment::Discovery => match story::find_of(save, entry) {
             Some(find) => format!("{name} found {find}"),

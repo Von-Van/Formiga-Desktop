@@ -1,0 +1,10 @@
+{
+  "format": "formiga.home.ack",
+  "version": 14,
+  "min_reader_version": 1,
+  "session_id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+  "snapshot_sha256": "4671e2196015ac83c8ebd64d1fafd1fcc71ca1a068c6a28ea18daac85987b287",
+  "state_sha256": "dad72ce794555365f3d6d9977d1af599d9ef01755d780b357f3681a0d69c7e3c",
+  "home_version": "0.1.0",
+  "accepted": true
+}

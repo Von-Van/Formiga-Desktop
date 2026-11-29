@@ -805,8 +805,8 @@ impl World {
                     c.state.facing_right == (actor_creature.state.position.x > c.state.position.x);
                 (c.id, distance, bond.copied(), facing)
             })
-            .filter(|(_, distance, bond, _)| {
-                *distance <= 420.0 && !bond.is_some_and(|b| b.avoidance >= 192)
+            .filter(|(id, distance, bond, _)| {
+                *distance <= 420.0 && !bond.is_some_and(|b| b.aversion(*id) >= 192)
             })
             .filter(|(id, _, bond, _)| {
                 self.save

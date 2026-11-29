@@ -82,6 +82,7 @@ fn befriend(world: &mut World, affinity: u8) {
         familiarity: 160,
         playfulness: 160,
         avoidance: 0,
+        ..CreatureRelationship::default()
     }];
 }
 
@@ -390,6 +391,7 @@ fn week_of_surroundings() {
                     familiarity: 160,
                     playfulness: 160,
                     avoidance: 0,
+                    ..CreatureRelationship::default()
                 });
             }
         }
