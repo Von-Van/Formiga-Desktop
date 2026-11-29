@@ -2,13 +2,14 @@
 //! change that breaks one of them breaks every Hill already installed, or every snapshot an older
 //! Desktop already wrote. Version 1 shipped with Desktop 0.66.4, version 2 added each trait's
 //! identifier, version 3 the souvenirs Desktop keeps, version 4 four more of them, version 5 the Echo Fox, and
-//! version 6 a form sculpted in Formiga Farm. `FORMIGA_TRAVEL_BLESS=1` writes this
+//! version 6 a form sculpted in Formiga Farm, version 7 anatomy, and version 8 how each pair
+//! stands and what one feels about another. `FORMIGA_TRAVEL_BLESS=1` writes this
 //! build's own version's files only, so a new version's fixtures go beside the old ones and never
 //! over them.
 
 mod common;
 
-use common::{MADE, farm_colony};
+use common::{MADE, farm_colony, with_feelings};
 use formiga_travel::*;
 use std::path::PathBuf;
 use time::macros::datetime;
@@ -31,9 +32,11 @@ fn session() -> SessionId {
 const SHIPPED: std::ops::RangeInclusive<u32> = 1..=TRAVEL_FORMAT_VERSION;
 
 /// The fixtures as this build writes them, named for this build's version. Since version 6 the
-/// colony has a companion reshaped in Formiga Farm.
+/// colony has a companion reshaped in Formiga Farm, and since version 8 a few who feel something
+/// about another.
 fn written_now() -> Vec<(String, Vec<u8>)> {
-    let snapshot = project_colony(&farm_colony(3), session(), MADE, "0.66.1").unwrap();
+    let snapshot =
+        project_colony(&with_feelings(farm_colony(3)), session(), MADE, "0.66.1").unwrap();
     let snapshot_bytes = encode(&snapshot).unwrap();
     let seal = SnapshotSeal::of(&snapshot, &snapshot_bytes);
     let ack = Acknowledgement::accepted(&seal, "0.1.0");
@@ -212,6 +215,29 @@ fn version_six_carries_a_sculpted_form_and_draws_it_as_itself() {
         drawn.canvas, instead.canvas,
         "drawn as its form, not its recipe"
     );
+}
+
+#[test]
+fn version_eight_says_how_each_pair_stands_and_earlier_versions_say_nothing() {
+    for version in 1..8 {
+        let old: TravelSnapshot = decode(&read(&format!("snapshot-v{version}.json"))).unwrap();
+        assert!(
+            old.standings.is_empty() && old.feelings.is_empty(),
+            "version {version} never carried standings or feelings"
+        );
+        let (a, b) = (old.travelers[0].id, old.travelers[1].id);
+        assert!(old.standing(a, b).is_none() && old.feeling(a, b).is_none());
+    }
+    let new: TravelSnapshot = decode(&read("snapshot-v8.json")).unwrap();
+    assert_eq!(new.min_reader_version, 1, "any Hill still takes the trip");
+    assert_eq!(new.standings.len(), new.relationships.len());
+    assert_eq!(new.feelings.len(), 3);
+    let words: std::collections::HashSet<_> =
+        new.standings.iter().map(|pair| pair.standing).collect();
+    for wanted in [Standing::ShyOf, Standing::CrossWith, Standing::Rivals] {
+        assert!(words.contains(&wanted), "{wanted:?} missing from {words:?}");
+    }
+    assert!(!words.contains(&Standing::Unknown));
 }
 
 #[test]

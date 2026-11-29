@@ -295,6 +295,10 @@ impl HomeSnapshot {
                 .cloned()
                 .collect(),
             relationships: self.relationships.clone(),
+            // How the house's pairs stand and what they feel are Home's own to say (`standings`,
+            // `feelings`); a trip's, since travel version 8, are left unsaid here.
+            standings: Vec::new(),
+            feelings: Vec::new(),
             presentation: self.presentation,
         }
     }
@@ -366,8 +370,13 @@ impl HomeDocument for HomeSnapshot {
         }
         let mut stood = BTreeSet::new();
         for pair in &self.standings {
+            // A word this build does not know may still name who feels it: a newer Desktop's
+            // one-sided word reads as `Unknown` rather than refusing the whole household.
             let named = match pair.felt_by {
-                Some(who) => pair.standing.one_sided() && (who == pair.a || who == pair.b),
+                Some(who) => {
+                    (pair.standing.one_sided() || pair.standing == HomeStanding::Unknown)
+                        && (who == pair.a || who == pair.b)
+                }
                 None => !pair.standing.one_sided(),
             };
             if pair.a >= pair.b

@@ -4424,7 +4424,14 @@ in lists (`Capability`, `ReturnEffect`, `Trait`) read as "unknown" rather than f
 shipped with 0.66.4; version 2 adds each trait's identifier, version 3, in 0.66.6, the souvenirs
 Desktop keeps, and version 4, in 0.67.0, four more of them; version 5, in 0.67.6, the Echo Fox,
 and version 6, in 0.68.0, a form sculpted in Formiga Farm
-([Sculpted forms](#sculpted-forms-save-v29)); all are still marked readable by version 1. A snapshot's `min_reader_version` rises by itself only if a companion is drawn in an edition an
+([Sculpted forms](#sculpted-forms-save-v29)); all are still marked readable by version 1.
+Version 8 adds `standings` and `feelings`, filled by `project_colony` for pairs who both
+travel the way `formiga-home-contract` fills a household's: `formiga_core::Standing` as
+`formiga_travel::Standing` (the two one-sided words each way round become `ShyOf` and
+`CrossWith`, with `felt_by` saying whose it is), and each side's wariness and irritation as
+bands where one is at least `Band::Medium`. Both are optional and leave `min_reader_version`
+alone, so a Hill that does not know them still takes the trip; an unknown word reads as
+`Standing::Unknown` and is allowed a `felt_by`, in a trip and in a household alike. A snapshot's `min_reader_version` rises by itself only if a companion is drawn in an edition an
 older reader cannot draw: `reader_for_colony` maps every edition to the first travel version that
 carries it, and a new edition in the core does not build until it is given one. Desktop checks
 that requirement against the version an installed Hill says it reads before starting it. The

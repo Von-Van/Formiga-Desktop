@@ -3,7 +3,8 @@
 //! before recipes, a little one, something worn, something pinned, habits, and bonds of every
 //! strength. It is built through Desktop's own `World`, so it is always a colony Desktop could
 //! really have, and it is the same every time. [`farm_colony`] is the same colony with one
-//! companion reshaped in Formiga Farm.
+//! companion reshaped in Formiga Farm, and [`with_feelings`] gives any of them a few companions
+//! who feel something about another: shy of one, cross with one, and a pair of rivals.
 
 use crate::{SessionId, TravelSnapshot, project_colony};
 use formiga_core::*;
@@ -141,6 +142,57 @@ pub fn farm_colony(seed: u8) -> SaveFile {
     .genome(&creature.appearance);
     creature.origin.design = creature.appearance.design;
     save
+}
+
+/// The colony with a few feelings between its adults, on bonds it already has, so every way a
+/// pair can stand on its own account travels: the second adult is shy of the third, the third
+/// and fourth are rivals who cross with each other both ways, and the first is properly cross
+/// with the fourth. The rest stand as their bonds have it.
+pub fn with_feelings(mut save: SaveFile) -> SaveFile {
+    let adults: Vec<CreatureId> = save
+        .creatures
+        .iter()
+        .filter(|creature| creature.role.is_adult())
+        .map(|creature| creature.id)
+        .take(4)
+        .collect();
+    let [first, second, third, fourth] = adults[..] else {
+        return save;
+    };
+    fn bond(
+        bonds: &mut [CreatureRelationship],
+        one: CreatureId,
+        other: CreatureId,
+    ) -> &mut CreatureRelationship {
+        bonds
+            .iter_mut()
+            .find(|bond| bond.side(one).is_some() && bond.side(other).is_some())
+            .expect("every pair of the sample colony has a bond")
+    }
+    let shy = bond(&mut save.relationships, second, third);
+    let side = shy.side(second).expect("in the pair");
+    shy.wariness[side] = 96;
+    let rivals = bond(&mut save.relationships, third, fourth);
+    rivals.playfulness = 120;
+    rivals.avoidance = 0;
+    let side = rivals.side(third).expect("in the pair");
+    rivals.irritation[side] = 80;
+    rivals.irritation[1 - side] = 48;
+    let cross = bond(&mut save.relationships, first, fourth);
+    let side = cross.side(first).expect("in the pair");
+    cross.irritation[side] = 140;
+    save
+}
+
+/// The sample colony, with its feelings, as it travels.
+pub fn snapshot_with_feelings() -> TravelSnapshot {
+    project_colony(
+        &with_feelings(colony(3)),
+        SessionId::parse(SESSION).expect("the sample session is a session id"),
+        MADE,
+        "sample colony",
+    )
+    .expect("the sample colony can travel")
 }
 
 /// The sample colony as it travels.
