@@ -549,9 +549,13 @@ impl SettingsWindow {
         self.clubhouse.colony.offer_note.as_ref().map(|(id, _)| *id)
     }
 
-    /// Open the Journal page, which is where a visit is written down.
+    /// Open the Journal at its guest book, which is a visitor's own page.
     pub fn select_journal(&mut self) {
         self.tab = SettingsTab::Journal;
+        self.clubhouse
+            .shell
+            .sections
+            .open_section(SettingsTab::Journal, clubhouse::journal_page::GUEST_BOOK);
         self.window.request_redraw();
     }
 

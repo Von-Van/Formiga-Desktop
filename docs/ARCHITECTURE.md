@@ -1365,19 +1365,20 @@ combined-session `CGEventSource` that `cursor_and_idle` already samples, because
 keyboard focus and so has no modifier state of its own. No new permission, event tap, or global hook
 is involved. Only one menu exists at a time.
 
-A colony member's strip holds Snack, Toy, Home, and Profile, with Moment in Home's cell while the
+A colony member's strip holds Snack, Toy, Magic fruit, Home, and Profile, with Moment in Home's cell while the
 houses are out and the village has something it could share or is sharing one, and `Out` there
 during a visit to a village that stays out with nothing to share (see "A village that stays out"). A guest's holds
 Snack, Toy, then Stay when `visitor_can_stay()` is true and Copy code otherwise, then Profile — the
 two share one cell, so the other three never move under the cursor. Snack and Toy issue `WorldCommand::OfferSnack` and
-`OfferToy`; Home issues `WorldCommand::SendHome`; a member's Profile opens the settings window on the
-Colony page with that creature selected, and a guest's opens it on the Journal page, where the guest
-book is. Stay calls `ask_visitor_to_stay`, logging a category and closing the menu if it fails. Copy
+`OfferToy`, and Magic fruit `OfferMagicFruit` (see "Magic fruit"); Home issues `WorldCommand::SendHome`; a member's Profile opens the settings window on the
+Colony page with that creature selected, and a guest's opens it on the Journal page at its guest
+book (`select_journal`). Stay calls `ask_visitor_to_stay`, logging a category and closing the menu if it fails. Copy
 code routes through the application's only clipboard path — egui's, inside the settings window — so
 the window appears on the Journal page with a "Visitor code copied" toast rather than a second
 clipboard owner existing. The menu closes after any choice but Moment; the simulation answers with
-bubbles. A Snack or Toy the companion can no longer be offered — `OfferSnack` or `OfferToy`
-returning false because it has started a climb, set off on a journey, gone to a wonder — keeps the
+bubbles. A Snack, Toy or Magic fruit the companion can no longer be offered — its command
+returning false because it has started a climb, set off on a journey, gone to a wonder, or, for a
+magic fruit, is somewhere no spell could be kept — keeps the
 menu open and hangs a "not now" tab (`MENU_UNAVAILABLE_TEXT`, baked after the labels on the
 interface atlas) under that cell for 1.6 seconds or until another cell is hovered; a companion that
 can take it and declines still answers in its own bubble.
@@ -1450,7 +1451,7 @@ from `WorldEvent::OfferAnswered`, whether the companion took it or said no thank
 
 ## Offers
 
-`world/offers.rs` answers `OfferSnack` and `OfferToy`. The creature decides. A score adds want,
+`world/offers.rs` answers `OfferSnack`, `OfferToy` and `OfferMagicFruit`. The creature decides. A score adds want,
 trust, manner and, since 0.62.0, character, and subtracts tiredness: a food-lover is readier to take
 a snack (+0.6) and a picky one less so (−0.35), and a suspicious or wary one is warier of anything
 held out to it (−0.2). The chance of acceptance is
@@ -1522,7 +1523,7 @@ occluded and hidden exactly as their creature is.
 ## The interface atlas
 
 One 256×120 RGBA texture (122,880 bytes) carries every bubble sprite in a 17×16 cell whose anchor
-pixel (8, 15) sits just above the head, the menu frames for strips of two to four cells (16n + 2 art
+pixel (8, 15) sits just above the head, the menu frames for strips of two to five cells (16n + 2 art
 pixels wide, 21 tall including the notch), six menu icons — Snack, Toy, Home, Profile, Stay, Copy
 code — in normal and hovered states, and the pixel-font label tabs, with the "not now" tab packed
 after them. It is built on first use,
@@ -3059,7 +3060,17 @@ journal.
 ## Magic fruit
 
 Now and then what a companion sits down to eat out on the desktop is a star fruit, glowing gold,
-and once it has eaten it something odd happens to it for a minute or two. `formiga-core::magic` is
+and once it has eaten it something odd happens to it for a minute or two. One can also be held out
+from a companion's right-click strip: `WorldCommand::OfferMagicFruit` is an offer like a snack
+(`OfferKind::MagicFruit`), the companion's to take or leave, its want leaning on curiosity rather
+than hunger and its roll drawn far from the snack's and the toy's so theirs are unchanged.
+`World::magic_fruit_can_be_given` holds it out only where a spell could be cast and kept — out on
+the desktop, visible, unpaused, not in quiet mode or a ritual, to one of the colony's own who is
+not under a spell, with nobody else part-way through a magic fruit — and never to a visitor.
+Taken, `give_magic_fruit` makes the meal it has just sat down to a star fruit, and the spell
+follows exactly as for one found, its kind still the companion's own leaning. A fruit that was
+given leaves `MagicFruit::ripe_in` alone, so the next one to ripen by itself ripens when it was
+going to. `formiga-core::magic` is
 the pure half — the four `MagicKind`s, a `Spell`'s clock, and everything drawn from it — and
 `world/magic.rs` the runtime: `MagicFruit` on `World` (when the next one is ripe, and who is eating
 one), and `CreatureState::magic`, the spell itself. Nothing about either is saved, counted or
@@ -3406,8 +3417,12 @@ deliberately no history database or telemetry layer. Update preferences live in 
 its shell. A `Shell` holds what every page shares — the portraits companions are drawn with, the
 colony's sheet of found things, the tour, and the footer's line of feedback — and each page has a
 state of its own that draws it: `TodayState` (`clubhouse/today.rs`), `JournalState`
-(`clubhouse/journal_page.rs`, with the guest book, the scrapbook and the page of wonders; it
-reads as a diary: each moment is `today::moment_row`, the same line Today's log writes, with its
+(`clubhouse/journal_page.rs`; the page opens at a list of its sections, drawn by
+`clubhouse/sections.rs` as Home's and Preferences' are — day by day, milestones, kept moments,
+the guest book, the scrapbook, souvenirs, cups and wonders, each listed only once it has
+something in it, with how much on its line — and each opens a page of its own, the corner at its
+foot or Escape leading back to the list; the magnifier and ⌘F turn to the days from anywhere on
+the page, as do Today's "Read all about it" and nothing else; the days read as a diary: each moment is `today::moment_row`, the same line Today's log writes, with its
 time, its picture, its words and the faces it is about, and a pin drawn at the line's end that
 shows while the line is pointed at or the pin has the keyboard and stays on a kept moment, which
 also has a strip of tape across its time; a day with one moment folds to that line, its day where
@@ -4570,7 +4585,15 @@ room and in a row where there is not. Every picture stays at a whole number of p
 The choices themselves go one to three to a row as the width and the text size allow
 (`restyle::per_row`), each its label over its control, with related choices kept together on a row
 (ears and their size, the tail and the odd tail, the eyes' size, spacing and height); a colour and
-its swatches take a row of their own. `the_restyled_companion_stays_in_view_while_its_choices_scroll`
+its swatches take a row of their own. Every choice is laid out by `restyle::cell` in a cell of one
+fixed width (`restyle::cell_width`: an equal share of the row clear of the scroll bar, up to
+`CELL_MAX`), the same in every section, so the sections' columns line up and what a cell holds
+never changes where anything is. A menu, a slider and the companion picker fill the cell; a name
+too long for it is cut short on the button, given in full on hover, and whole in the open menu.
+`the_restyling_choices_stay_put_whatever_is_chosen` gives each choice its shortest and its longest
+name with three, two and one to a row and holds every heading where it was, and
+`candy_colours_sits_on_one_line_clear_of_the_choice_beside_it` holds the one checkbox on its line.
+`the_restyled_companion_stays_in_view_while_its_choices_scroll`
 scrolls down to the face at 940 and 760 points wide, in both themes and at 100% and 150% text, and
 holds the preview where it was and inside the window at every step. "Keep this look" sends
 `SettingsOutcome::restyle`, and `restyle::keep_look` refuses a design `Design::validate` does not

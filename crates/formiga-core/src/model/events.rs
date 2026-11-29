@@ -10,6 +10,9 @@ use super::{
 pub enum OfferKind {
     Snack,
     Toy,
+    /// A magic fruit: a glowing star fruit that, eaten, leaves a companion under a spell for a
+    /// minute or two. Only a colony's own companions can be offered one, out on the desktop.
+    MagicFruit,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -180,6 +183,11 @@ pub enum WorldCommand {
     },
     /// Hold out a toy. The creature decides for itself whether it feels like playing.
     OfferToy {
+        creature_id: CreatureId,
+    },
+    /// Hold out a magic fruit. The companion decides for itself whether to take it, and which
+    /// spell comes of eating it is its own: whichever its temperament leans to.
+    OfferMagicFruit {
         creature_id: CreatureId,
     },
     /// Call the whole colony home now, exactly as the ordinary home visit would.

@@ -85,6 +85,12 @@ impl RestyleState {
         *self = Self::default();
     }
 
+    /// The look being worked on, for the review tests to change as a choice on the page would.
+    #[cfg(test)]
+    pub(crate) fn draft_mut(&mut self) -> Option<&mut Design> {
+        self.draft.as_mut()
+    }
+
     /// Whether a companion is being restyled with the section open, so its preview is pinned in
     /// view outside the page's scrolling.
     pub(crate) fn is_pinned(&self) -> bool {
@@ -111,7 +117,12 @@ impl RestyleState {
             .creatures
             .iter()
             .find(|creature| Some(creature.id) == self.target);
+        // As wide as a choice below it, whoever is chosen, so a longer name moves nothing.
+        let scale = journal::text_scale(ui);
+        let room = ui.available_width();
         egui::ComboBox::from_id_salt("restyle-target")
+            .width(cell_width(room, per_row(room, scale), scale))
+            .truncate()
             .selected_text(chosen.map_or("Choose a companion", |c| c.name.as_str()))
             .show_ui(ui, |ui| {
                 for creature in &save.creatures {
@@ -154,9 +165,7 @@ impl RestyleState {
                 }
             }
             Form::Sculpted { .. } => {
-                ui.small(
-                    "A form sculpted in Formiga Farm is reshaped there. Its face can change here.",
-                );
+                ui.small("A sculpted form keeps its body and colours. Its face can change here.");
             }
             Form::Original => {
                 ui.small("An original look keeps its body and colours. Its face can change here.");
@@ -383,6 +392,43 @@ fn colony_swatches(save: &SaveFile) -> Vec<[u8; 3]> {
     seen
 }
 
+/// One choice: its label over its control, in a cell exactly as wide as every other on the page.
+/// What a cell holds never changes its width, so nothing moves when a longer or shorter option is
+/// picked; text too long for the cell is cut short rather than pushing the cell wider.
+fn cell(ui: &mut Ui, flow: &mut Flow, label: &str, control: impl FnOnce(&mut Ui, f32)) {
+    let width = flow.width;
+    ui.vertical(|ui| {
+        ui.set_width(width);
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
+        ui.label(label);
+        control(ui, width);
+    });
+    flow.cell(ui);
+}
+
+/// A menu as wide as its cell, showing `current`. A name too long for it is cut short on the
+/// button and given in full when the pointer rests on it; the open menu always shows every name
+/// whole.
+fn menu(ui: &mut Ui, label: &str, width: f32, current: &str, options: impl FnOnce(&mut Ui)) {
+    let spacing = ui.spacing();
+    let room = width - 2.0 * spacing.button_padding.x - spacing.icon_spacing - spacing.icon_width;
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let cut_short = ui
+        .painter()
+        .layout_no_wrap(current.to_owned(), font, Color32::PLACEHOLDER)
+        .size()
+        .x
+        > room;
+    let shown = egui::ComboBox::from_id_salt(("restyle", label))
+        .width(width)
+        .truncate()
+        .selected_text(current)
+        .show_ui(ui, options);
+    if cut_short {
+        shown.response.on_hover_text(current);
+    }
+}
+
 /// One labelled choice among `options`, as a menu.
 fn choose<T: PartialEq + Copy>(
     ui: &mut Ui,
@@ -392,39 +438,43 @@ fn choose<T: PartialEq + Copy>(
     options: &[(T, &str)],
 ) -> bool {
     let mut changed = false;
-    ui.vertical(|ui| {
-        ui.label(label);
+    cell(ui, flow, label, |ui, width| {
         let current = options
             .iter()
             .find(|(option, _)| option == value)
             .map_or("", |(_, name)| *name);
-        egui::ComboBox::from_id_salt(("restyle", label))
-            .selected_text(current)
-            .show_ui(ui, |ui| {
-                for (option, name) in options {
-                    if ui.selectable_label(*value == *option, *name).clicked() && *value != *option
-                    {
-                        *value = *option;
-                        changed = true;
-                    }
+        menu(ui, label, width, current, |ui| {
+            for (option, name) in options {
+                if ui.selectable_label(*value == *option, *name).clicked() && *value != *option {
+                    *value = *option;
+                    changed = true;
                 }
-            });
+            }
+        });
     });
-    flow.cell(ui);
     changed
 }
 
+/// A slider as wide as its cell, its number beside it.
+fn slide<N: egui::emath::Numeric>(
+    ui: &mut Ui,
+    width: f32,
+    value: &mut N,
+    range: std::ops::RangeInclusive<N>,
+) {
+    let spacing = ui.spacing_mut();
+    spacing.slider_width = (width - spacing.interact_size.x - spacing.item_spacing.x).max(40.0);
+    ui.add(egui::Slider::new(value, range));
+}
+
 fn slider(ui: &mut Ui, flow: &mut Flow, label: &str, value: &mut u8, low: u8, high: u8) {
-    ui.vertical(|ui| {
-        ui.label(label);
-        ui.add(egui::Slider::new(value, low..=high));
+    cell(ui, flow, label, |ui, width| {
+        slide(ui, width, value, low..=high)
     });
-    flow.cell(ui);
 }
 
 fn color(ui: &mut Ui, flow: &mut Flow, label: &str, value: &mut [u8; 3], swatches: &[[u8; 3]]) {
-    ui.vertical(|ui| {
-        ui.label(label);
+    cell(ui, flow, label, |ui, _| {
         ui.horizontal_wrapped(|ui| {
             ui.color_edit_button_srgb(value);
             for swatch in swatches {
@@ -446,14 +496,16 @@ fn color(ui: &mut Ui, flow: &mut Flow, label: &str, value: &mut [u8; 3], swatche
             }
         });
     });
-    flow.cell(ui);
 }
 
 /// Choices laid out a few to a row, as many as the width and the text size have room for, each
-/// its label over its control, so the page's width is used rather than one narrow column.
+/// its label over its control in a cell of one fixed width, so the page's width is used rather
+/// than one narrow column and every section's columns line up with the next one's.
 pub(crate) struct Flow {
     per_row: usize,
     in_row: usize,
+    /// How wide every cell is, whatever it holds.
+    width: f32,
 }
 
 impl Flow {
@@ -476,23 +528,54 @@ impl Flow {
     }
 }
 
+/// The gap between one choice and the next on a row.
+const GAP: f32 = 18.0;
+/// The widest a choice's cell grows at 100% text, however much room its row has.
+const CELL_MAX: f32 = 230.0;
+
+/// Room kept clear down the right of the choices for the page's scroll bar.
+const SCROLL_BAR: f32 = 12.0;
+
 /// How many choices go to a row in `width` at the window's text size: one to three.
 pub(crate) fn per_row(width: f32, text_scale: f32) -> usize {
     ((width / (170.0 * text_scale)).floor() as usize).clamp(1, 3)
 }
 
-fn grid(ui: &mut Ui, id: &str, most: usize, add: impl FnOnce(&mut Ui, &mut Flow)) {
-    let per_row = per_row(ui.available_width(), journal::text_scale(ui)).min(most);
-    let mut flow = Flow { per_row, in_row: 0 };
+/// How wide each of `per_row` choices is in `width`: an equal share of it clear of the scroll
+/// bar, up to the widest a cell grows. The same for every section of the page, so their columns
+/// line up.
+pub(crate) fn cell_width(width: f32, per_row: usize, text_scale: f32) -> f32 {
+    let share = (width - SCROLL_BAR - GAP * (per_row - 1) as f32) / per_row as f32;
+    share.min(CELL_MAX * text_scale).floor().max(1.0)
+}
+
+/// A section's choices: the page's columns, or with `whole_rows` one choice to a row across the
+/// whole width.
+fn grid(ui: &mut Ui, id: &str, whole_rows: bool, add: impl FnOnce(&mut Ui, &mut Flow)) {
+    let room = ui.available_width();
+    let scale = journal::text_scale(ui);
+    let (per_row, width) = if whole_rows {
+        (1, (room - SCROLL_BAR).floor().max(1.0))
+    } else {
+        let per_row = per_row(room, scale);
+        (per_row, cell_width(room, per_row, scale))
+    };
+    let mut flow = Flow {
+        per_row,
+        in_row: 0,
+        width,
+    };
     egui::Grid::new(("restyle-grid", id))
         .num_columns(per_row)
-        .spacing([18.0, 8.0])
+        .min_col_width(width)
+        .max_col_width(width)
+        .spacing([GAP, 8.0])
         .show(ui, |ui| add(ui, &mut flow));
 }
 
 fn body_controls(ui: &mut Ui, r: &mut CreatureDesign) {
     journal::kicker(ui, "Body");
-    grid(ui, "body", 3, |ui, flow| {
+    grid(ui, "body", false, |ui, flow| {
         let plans: Vec<(BodyPlan, &str)> = BodyPlan::ALL
             .iter()
             .map(|plan| (*plan, plan.label()))
@@ -509,7 +592,7 @@ fn body_controls(ui: &mut Ui, r: &mut CreatureDesign) {
 
 fn parts_controls(ui: &mut Ui, r: &mut CreatureDesign) {
     journal::kicker(ui, "Parts");
-    grid(ui, "parts", 3, |ui, flow| {
+    grid(ui, "parts", false, |ui, flow| {
         choose(
             ui,
             flow,
@@ -621,33 +704,29 @@ fn fitting(
     options: &[(u8, &str, Option<Anatomy>)],
     recipe: &CreatureDesign,
 ) {
-    ui.vertical(|ui| {
-        ui.label(label);
+    cell(ui, flow, label, |ui, width| {
         let current = options
             .iter()
             .find(|(option, _, _)| option == value)
             .map_or("", |(_, name, _)| *name);
-        egui::ComboBox::from_id_salt(("restyle", label))
-            .selected_text(current)
-            .show_ui(ui, |ui| {
-                for (option, name, part) in options {
-                    let fits = part.is_none_or(|part| part.fits(recipe));
-                    let response = ui
-                        .add_enabled(fits, egui::Button::selectable(*value == *option, *name))
-                        .on_disabled_hover_text("This body has nowhere to carry it.");
-                    if response.clicked() {
-                        *value = *option;
-                    }
+        menu(ui, label, width, current, |ui| {
+            for (option, name, part) in options {
+                let fits = part.is_none_or(|part| part.fits(recipe));
+                let response = ui
+                    .add_enabled(fits, egui::Button::selectable(*value == *option, *name))
+                    .on_disabled_hover_text("This body has nowhere to carry it.");
+                if response.clicked() {
+                    *value = *option;
                 }
-            });
+            }
+        });
     });
-    flow.cell(ui);
 }
 
 fn finish_controls(ui: &mut Ui, r: &mut CreatureDesign, swatches: &[[u8; 3]]) {
     journal::kicker(ui, "Colours and markings");
     // A colour and its swatches take a row each; the rest go a few to a row.
-    grid(ui, "colours", 1, |ui, flow| {
+    grid(ui, "colours", true, |ui, flow| {
         color(ui, flow, "Coat", &mut r.coat, swatches);
         color(ui, flow, "Accent", &mut r.accent, swatches);
         if r.details.belly > 0 {
@@ -663,15 +742,13 @@ fn finish_controls(ui: &mut Ui, r: &mut CreatureDesign, swatches: &[[u8; 3]]) {
             color(ui, flow, "Tip colour", &mut r.details.tip_color, swatches);
         }
     });
-    grid(ui, "markings", 3, |ui, flow| {
+    grid(ui, "markings", false, |ui, flow| {
         let mut candy = r.classic.coat > 0;
-        ui.vertical(|ui| {
-            ui.label("Coat style");
+        cell(ui, flow, "Coat style", |ui, _| {
             if ui.checkbox(&mut candy, "Candy colours").changed() {
                 r.classic.coat = u8::from(candy);
             }
         });
-        flow.cell(ui);
         flow.together(ui, 2);
         choose(
             ui,
@@ -700,7 +777,7 @@ fn finish_controls(ui: &mut Ui, r: &mut CreatureDesign, swatches: &[[u8; 3]]) {
 
 fn face_controls(ui: &mut Ui, design: &mut Design) {
     journal::kicker(ui, "Face");
-    grid(ui, "face", 3, |ui, flow| {
+    grid(ui, "face", false, |ui, flow| {
         if let Form::Companion { recipe } = &mut design.form {
             if recipe.archetype > 0 {
                 let layouts: Vec<(u8, &str)> = LAYOUTS
@@ -742,11 +819,9 @@ fn face_controls(ui: &mut Ui, design: &mut Design) {
         flow.together(ui, 3);
         slider(ui, flow, "Eye size", &mut face.eye_size, 1, 2);
         slider(ui, flow, "Eye spacing", &mut face.eye_spacing, 4, 7);
-        ui.vertical(|ui| {
-            ui.label("Eye height");
-            ui.add(egui::Slider::new(&mut face.vertical_offset, -1..=1));
+        cell(ui, flow, "Eye height", |ui, width| {
+            slide(ui, width, &mut face.vertical_offset, -1..=1);
         });
-        flow.cell(ui);
         flow.together(ui, 2);
         choose(
             ui,
