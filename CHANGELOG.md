@@ -9,8 +9,10 @@ every bond score it had. Houses are written as household version 14, which adds 
 stands and what one companion feels about another; a household where nobody feels anything that
 shows still asks for household reader 1, so every Formiga Home opens it as before, and one where
 somebody does asks for reader 14, which an older Home says is too new rather than reading it
-wrongly. Trips are still travel version 7 and the Battle contract is unchanged, so Formiga Hill
-and Formiga Battle read exactly what they did.
+wrongly. Trips are written as travel version 8, which adds the same two things for the pairs
+who travel; both are optional and a trip asks for the reader it always did, so every Formiga
+Hill takes it as before and one that knows nothing of them reads a pair by its bands alone.
+The Battle contract is unchanged, so Formiga Battle reads exactly what it did.
 
 Measured with `formiga-tools bonds-watch`, five days of eight hours each, on a copy of one
 five-companion colony and four colonies grown from seeds, against a build of 0.69.1. Before, a
@@ -56,6 +58,12 @@ follows its temperaments: two of the four grown colonies, all of one easy-going 
   to. It can be held out only where a spell could be kept: out on the desktop, to one of the
   colony's own who is not under a spell already, one fruit at a time. Otherwise the cell says
   "not now". The fruit that ripens by itself every few days ripens as it always did.
+- A trip to Formiga Hill says how each travelling pair stands and what one feels about another
+  (travel version 8): `standings`, Desktop's own word for each pair, lower id first, with
+  `felt_by` on a word only one of the two feels, and `feelings`, each traveler's wariness of and
+  crossness with another as bands, listed only where one shows. `TravelSnapshot::standing` and
+  `feeling` look them up. A standing word a reader does not know reads as `Standing::Unknown`,
+  and may still name who feels it; Formiga Home's household check now allows the same.
 
 ### Changed
 

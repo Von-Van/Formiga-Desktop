@@ -102,6 +102,9 @@ pub fn project_colony(
     relationships.dedup_by_key(|pair| (pair.a, pair.b));
     relationships.truncate(MAX_RELATIONSHIPS);
     snapshot.relationships = relationships;
+    let (standings, feelings) = standings_and_feelings(save, &snapshot);
+    snapshot.standings = standings;
+    snapshot.feelings = feelings;
     snapshot.presentation = Presentation {
         reduce_motion: save.settings.reduce_motion,
         theme: save.companion.appearance.theme.into(),
@@ -109,6 +112,62 @@ pub fn project_colony(
     };
     snapshot.validate()?;
     Ok(snapshot)
+}
+
+/// Desktop's word for how each travelling pair stands, and what each of them feels about another
+/// on its own account where it shows, read from the colony's own bonds and temperaments. Only
+/// pairs who both travel; a pair Desktop keeps no bond for is left out.
+fn standings_and_feelings(
+    save: &core::SaveFile,
+    snapshot: &TravelSnapshot,
+) -> (Vec<TravelStanding>, Vec<Feeling>) {
+    let creature = |id: core::CreatureId| {
+        snapshot
+            .traveler(TravelerId(id))
+            .and_then(|_| save.creatures.iter().find(|creature| creature.id == id))
+    };
+    let mut bonds: Vec<_> = save
+        .relationships
+        .iter()
+        .filter_map(|bond| {
+            let (a, b) = core::canonical_creature_pair(bond.a, bond.b)?;
+            Some((creature(a)?, creature(b)?, bond))
+        })
+        .collect();
+    bonds.sort_by_key(|(a, b, _)| (a.id, b.id));
+    bonds.dedup_by_key(|(a, b, _)| (a.id, b.id));
+    let mut standings = Vec::new();
+    let mut feelings = Vec::new();
+    for (first, second, bond) in bonds {
+        for (who, about) in [(first.id, second.id), (second.id, first.id)] {
+            let wariness = Band::of(bond.wariness_of(who));
+            let irritation = Band::of(bond.irritation_of(who));
+            if wariness.max(irritation) >= Band::Medium {
+                feelings.push(Feeling {
+                    who: TravelerId(who),
+                    about: TravelerId(about),
+                    wariness,
+                    irritation,
+                });
+            }
+        }
+        let standing = core::Standing::between(first, second, bond);
+        standings.push(TravelStanding {
+            a: TravelerId(first.id),
+            b: TravelerId(second.id),
+            standing: standing.into(),
+            felt_by: if standing.felt_by_first() {
+                Some(TravelerId(first.id))
+            } else if standing.felt_by_second() {
+                Some(TravelerId(second.id))
+            } else {
+                None
+            },
+        });
+    }
+    standings.truncate(MAX_STANDINGS);
+    feelings.truncate(MAX_FEELINGS);
+    (standings, feelings)
 }
 
 fn traveler(

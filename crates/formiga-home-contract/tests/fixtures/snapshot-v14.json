@@ -6,7 +6,7 @@
   "colony_key": "da079ed6830d00f6",
   "created_at_utc": "2026-11-11T09:30:00Z",
   "desktop_version": "sample colony",
-  "travel_version": 7,
+  "travel_version": 8,
   "travel_min_reader_version": 1,
   "capabilities": [
     "visit_record",

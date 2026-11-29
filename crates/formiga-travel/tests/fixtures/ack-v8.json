@@ -1,0 +1,9 @@
+{
+  "format": "formiga.travel.ack",
+  "version": 8,
+  "min_reader_version": 1,
+  "session_id": "5eed5eed5eed5eed5eed5eed5eed5eed",
+  "snapshot_sha256": "a50f33f3aa9d582645fde751b0f04b21d59528643558acfca2f0dfe94cb787bc",
+  "hill_version": "0.1.0",
+  "accepted": true
+}

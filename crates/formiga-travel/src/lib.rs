@@ -57,6 +57,7 @@
 //! | 5 | Desktop 0.67.6 | `echo_fox` on a traveler's look: drawn as the Echo Fox while Echo Fox Mode is on |
 //! | 6 | Desktop 0.68.0 | `sculpt` on a traveler's look: a form sculpted in Formiga Farm, drawn as itself. The companion recipe nearest it still travels beside it, for any reader before |
 //! | 7 | Desktop 0.69.1 | No new fields: a recipe may carry the anatomy of `formiga_core::Anatomy` among its details. A snapshot with such a companion needs version 7 to read; every other still needs what it did |
+//! | 8 | Desktop 0.69.1 | `standings`: Desktop's word for how each pair stands (best friends, rivals, shy of, …), with `felt_by` for one that only one of them feels, and `feelings`: what one traveler feels about another on its own account, wary or cross, where it shows. Optional, so every reader before still takes the trip, and knows the pair by its bands alone |
 //!
 //! The golden fixtures under `tests/fixtures` are every version as it shipped, and must keep
 //! reading.
@@ -92,13 +93,14 @@ pub use receipt::{
     AckRefusal, Acknowledgement, Recall, RecallReason, ReturnEffect, ReturnReceipt, SnapshotSeal,
 };
 pub use snapshot::{
-    AccessoryColors, AccessoryItem, AccessoryKind, Band, Capability, Celebration, Habit,
-    Presentation, TemperamentKind, Tension, Theme, Trait, TravelAccessory, TravelAxes,
-    TravelCharacter, TravelMotion, TravelRelationship, TravelRole, TravelSnapshot, Traveler,
+    AccessoryColors, AccessoryItem, AccessoryKind, Band, Capability, Celebration, Feeling, Habit,
+    Presentation, Standing, TemperamentKind, Tension, Theme, Trait, TravelAccessory, TravelAxes,
+    TravelCharacter, TravelMotion, TravelRelationship, TravelRole, TravelSnapshot, TravelStanding,
+    Traveler,
 };
 
 /// The version of every travel document this build writes, and the newest it reads.
-pub const TRAVEL_FORMAT_VERSION: u32 = 7;
+pub const TRAVEL_FORMAT_VERSION: u32 = 8;
 
 /// The `format` of each document.
 pub const SNAPSHOT_FORMAT: &str = "formiga.travel.snapshot";
@@ -147,6 +149,9 @@ pub mod limits {
     /// side, not a refusal on Hill's.
     pub const MAX_TRAVELERS: usize = 12;
     pub const MAX_RELATIONSHIPS: usize = MAX_TRAVELERS * (MAX_TRAVELERS - 1) / 2;
+    /// One standing for every pair, and a feeling each way for each.
+    pub const MAX_STANDINGS: usize = MAX_RELATIONSHIPS;
+    pub const MAX_FEELINGS: usize = MAX_RELATIONSHIPS * 2;
     pub const MAX_NAME_CHARS: usize = 24;
     /// A temperament phrase such as "A suspicious but loyal guardian".
     pub const MAX_PHRASE_CHARS: usize = 64;

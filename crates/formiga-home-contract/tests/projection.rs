@@ -417,7 +417,7 @@ fn lodgers_go_in_with_the_household_they_live_with() {
 
 /// Every house of a colony without a companion carrying anatomy, and where nobody feels anything
 /// about anybody that shows, is written as household version 14, its residents in travel version
-/// 7, and still asks for household reader 12 or older and
+/// 8, and still asks for household reader 12 or older and
 /// travel reader 1: a Formiga Home built on Desktop 0.69.0 (household 12, travel 6) opens it as it
 /// always has. A house with anatomy among its residents asks for travel reader 7, which that Home
 /// says it cannot draw rather than calling it damaged.
@@ -427,7 +427,7 @@ fn a_house_without_anatomy_still_opens_in_a_0_69_0_home() {
     assert_eq!(snapshot.version, 14);
     assert!(snapshot.min_reader_version <= 12);
     assert!(snapshot.feelings.is_empty());
-    assert_eq!(snapshot.travel_version, 7);
+    assert_eq!(snapshot.travel_version, 8);
     assert_eq!(snapshot.travel_min_reader_version, 1);
     // What 0.69.0's `residents_readable` asked: at most its own travel version, 6.
     assert!(snapshot.travel_min_reader_version <= 6);
@@ -568,4 +568,36 @@ fn a_household_says_how_each_pair_stands_and_what_one_feels_about_another() {
         .unwrap()
         .felt_by = None;
     assert!(unnamed.validate().is_err());
+
+    // A one-sided word from a newer Desktop that this build does not know still reads: as
+    // `Unknown`, with who feels it kept. Somebody outside the pair feeling it is still refused,
+    // and so is a word this build knows to be shared with somebody named as feeling it.
+    let mut newer: serde_json::Value = serde_json::from_slice(&encode(&shy).unwrap()).unwrap();
+    let pairs = newer["standings"].as_array_mut().unwrap();
+    let pair = pairs
+        .iter_mut()
+        .find(|pair| pair["standing"] == "shy_of")
+        .unwrap();
+    pair["standing"] = "sweet_on".into();
+    let read: HomeSnapshot = decode(&serde_json::to_vec(&newer).unwrap()).unwrap();
+    let stands = read.standing(little, friend).unwrap();
+    assert_eq!(stands.standing, HomeStanding::Unknown);
+    assert_eq!(stands.felt_by, Some(little));
+    assert!(!stands.standing.uneasy() && !stands.standing.one_sided());
+    let mut outsider = read.clone();
+    outsider
+        .standings
+        .iter_mut()
+        .find(|pair| pair.standing == HomeStanding::Unknown)
+        .unwrap()
+        .felt_by = Some(TravelerId(u64::MAX));
+    assert!(outsider.validate().is_err());
+    let mut shared = shy.clone();
+    let friends = shared
+        .standings
+        .iter_mut()
+        .find(|pair| !pair.standing.one_sided())
+        .unwrap();
+    friends.felt_by = Some(friends.a);
+    assert!(shared.validate().is_err());
 }
