@@ -453,7 +453,9 @@ fn two_with_something_between_them_make_it_up() {
     );
 
     // And on their own: side by side with a good deal between them, one of them goes over, and
-    // sooner or later the other lets it.
+    // sooner or later the other lets it, with a last huff before it gives in where it is free
+    // to give one.
+    let mut gave_in = 0;
     for seed in 84..88 {
         let (mut world, a, b) = loud_and_meek(seed);
         for index in 0..2 {
@@ -489,6 +491,12 @@ fn two_with_something_between_them_make_it_up() {
                 .journal
                 .iter()
                 .any(|entry| matches!(entry.moment, JournalMoment::MadeUp(_)));
+            gave_in += u32::from(world.save.creatures.iter().any(|creature| {
+                creature
+                    .state
+                    .beat
+                    .is_some_and(|beat| beat.kind == BeatKind::Forgive && beat.elapsed < 0.06)
+            }));
             if made_up {
                 break;
             }
@@ -497,6 +505,7 @@ fn two_with_something_between_them_make_it_up() {
         assert!(made_up, "seed {seed}: nothing mended");
         assert!(bond(&world, a, b).tension() < 100);
     }
+    assert!(gave_in >= 1, "nobody gave in with a huff: {gave_in}");
 }
 
 /// A falling-out is written down once, as it happens.

@@ -470,6 +470,18 @@ pub enum BeatKind {
     Relieved,
     /// Looking over at a friend who has just come down from a fall, and finding it funny.
     Amused,
+    /// Drawn up at whoever has just upset a friend, and a foot stamped: leave it alone. This and
+    /// the four below are a bond showing (`world/bond_moments.rs`, `world/feelings.rs`), put
+    /// together from poses the atlas already has.
+    StandUp,
+    /// A paw out to a friend who has had a fright, then close in with both: there, there.
+    Comfort,
+    /// A bounce for joy at a best friend it has not been near for a while, and a little dance.
+    Reunion,
+    /// Chin up at a rival, then down low and wound up, ready to go.
+    SquareUp,
+    /// A last huff at the one who has come to make it up, and then it cannot keep it up.
+    Forgive,
 }
 
 /// Small things the village shows in someone's hands or on the ground.

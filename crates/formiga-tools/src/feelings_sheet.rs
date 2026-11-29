@@ -1,7 +1,7 @@
 //! What companions feel about one another, drawn as the overlay draws it: every way a feeling
 //! shows, staged with the poses and bubbles the colony already had.
 //!
-//!   cargo run -p formiga-tools -- feelings-sheet [--colony COLONY.json] [--output PATH]
+//!   cargo run -p formiga-tools -- feelings-sheet [--moments] [--colony COLONY.json] [--output PATH]
 //!
 //! With `--colony`, the companions of that colony play the parts; otherwise the sheet's usual
 //! subjects do. One row per pair of companions, and along each row, left to right:
@@ -15,6 +15,16 @@
 //! - words were had: both grumble, backs turned;
 //! - its toy went off with the other: a stamp of the foot;
 //! - making it up: one goes over, and both are glad of it.
+//!
+//! With `--moments` it draws the moments of `world/bond_moments.rs` instead, the two-part ones
+//! early and late:
+//!
+//! - one has been given a fright, and a feisty friend draws itself up at whoever did it;
+//! - or a gentle friend goes to it instead, paws out;
+//! - two have a game, and a jealous best friend of one huffs at the other;
+//! - best friends meeting again: both paws up, and then a dance;
+//! - rivals squaring up: chins up, and then down low;
+//! - making it up: a last huff from the one sought out, and then it gives in.
 //!
 //! Every companion is placed by `FramePlacement` and posed by `BodyPresentation`, the rules the
 //! overlay draws with, and every bubble is the UI atlas's own, hung where the overlay hangs it.
@@ -138,6 +148,69 @@ fn scenes(a: &Creature, b: &Creature, friend: &Creature) -> Vec<Vec<Part>> {
     ]
 }
 
+/// The moments a bond makes with a third companion about, or when two meet again.
+fn moment_scenes(a: &Creature, b: &Creature, friend: &Creature) -> Vec<Vec<Part>> {
+    use ActionKind::{Greet, SocialPlay, Traverse};
+    use BubbleIcon::{Grumble, Heart, Jealous, Music, Sparkle, Surprise};
+    let pair = |kind: BeatKind, length: f32, at: f32, first, second| {
+        vec![
+            part(beat(a, true, kind, length, at), 40, first),
+            part(beat(b, false, kind, length, at), 84, second),
+        ]
+    };
+    vec![
+        // A fright, and a feisty friend squares up to whoever gave it.
+        vec![
+            part(base(a, true), 22, None),
+            part(
+                beat(b, false, BeatKind::Startle, 1.0, 0.4),
+                62,
+                Some(Surprise),
+            ),
+            part(
+                beat(friend, false, BeatKind::StandUp, 2.2, 1.3),
+                102,
+                Some(Grumble),
+            ),
+        ],
+        // Or a gentle friend goes to it instead.
+        vec![
+            part(doing(a, false, Traverse, 0.3), 20, None),
+            part(beat(b, true, BeatKind::Peek, 2.0, 1.2), 64, None),
+            part(
+                beat(friend, false, BeatKind::Comfort, 2.6, 1.6),
+                100,
+                Some(Heart),
+            ),
+        ],
+        // Two have a game, and a jealous best friend of one huffs at the other.
+        vec![
+            part(doing(a, true, SocialPlay, 0.6), 24, None),
+            part(doing(b, false, SocialPlay, 0.9), 60, None),
+            part(
+                beat(friend, false, BeatKind::Huff, 2.4, 1.2),
+                104,
+                Some(Jealous),
+            ),
+        ],
+        // Best friends meeting again: both paws up, then a dance.
+        pair(BeatKind::Reunion, 2.8, 0.5, Some(Heart), None),
+        pair(BeatKind::Reunion, 2.8, 2.0, None, Some(Music)),
+        // Rivals: chins up, then down low and ready.
+        pair(BeatKind::SquareUp, 2.4, 0.6, Some(Sparkle), None),
+        pair(BeatKind::SquareUp, 2.4, 1.8, None, None),
+        // Making it up: a last huff, and then it gives in.
+        vec![
+            part(doing(a, true, Greet, 0.6), 38, None),
+            part(beat(b, false, BeatKind::Forgive, 2.6, 0.5), 86, None),
+        ],
+        vec![
+            part(doing(a, true, Greet, 1.4), 38, Some(Heart)),
+            part(beat(b, false, BeatKind::Forgive, 2.6, 1.8), 86, Some(Heart)),
+        ],
+    ]
+}
+
 /// One companion with its contact point at art pixel (`x`, `ground`), its shadow under it and
 /// its bubble over its head.
 fn draw(
@@ -219,6 +292,11 @@ pub fn run(path: PathBuf, args: &[String]) -> Result<()> {
     // Each companion plays the second part once, opposite the one before it, with the one
     // after it for the friend.
     let count = subjects.len();
+    let scenes = if args.iter().any(|arg| arg == "--moments") {
+        moment_scenes
+    } else {
+        scenes
+    };
     let rows: Vec<Vec<Vec<Part>>> = (0..count)
         .map(|index| {
             scenes(

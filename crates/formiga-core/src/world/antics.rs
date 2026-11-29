@@ -173,6 +173,12 @@ impl Character {
     }
 }
 
+/// Whether a companion is the jealous sort: of a pet somebody else got, or of the company its
+/// best friend keeps (`bond_moments.rs`).
+pub(super) fn is_jealous(creature: &Creature) -> bool {
+    Character::of(creature).jealous()
+}
+
 /// What a companion's bubble says when it is petted: a heart, or for a grump a grumble, and
 /// whether a secretly affectionate grump's heart follows it a moment later.
 pub(super) fn pet_bubble(creature: &Creature) -> (BubbleIcon, bool) {

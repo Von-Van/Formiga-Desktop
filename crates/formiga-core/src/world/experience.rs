@@ -407,6 +407,8 @@ impl World {
                     }
                 }
                 WorldEvent::BondInteraction { a, b, experience } => {
+                    // A friend standing by may make something of it (`bond_moments.rs`).
+                    self.bond_moments.notice(a, b, experience);
                     // Warm moments together make both a little more sociable, a sociable one more
                     // readily; a squabble or a stolen toy makes both a little less so, and it is the
                     // solitary one that takes it to heart.
@@ -496,6 +498,7 @@ impl World {
                             if chemistry.touchiness[usize::from(a < b)] >= 0.35 =>
                         {
                             self.antics.cue(antics::Cue::Robbed(b, a));
+                            self.bond_moments.robbed(a, b);
                         }
                         _ => {}
                     }

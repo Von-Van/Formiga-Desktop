@@ -76,6 +76,21 @@ pub(super) fn beat_pose(beat: Beat) -> Option<(BodyClip, f32)> {
         // A look over, and a little bounce at the funny side of it.
         BeatKind::Amused if p < 0.4 => Gesture::Watch,
         BeatKind::Amused => return gesture(Gesture::Bop, at(0.4)),
+        // A look at what happened, then squared up with a foot going.
+        BeatKind::StandUp if p < 0.2 => Gesture::Watch,
+        BeatKind::StandUp => return gesture(Gesture::Stomp, at(0.2)),
+        // A paw out to it, then close in with both, patting.
+        BeatKind::Comfort if p < 0.3 => Gesture::Reach,
+        BeatKind::Comfort => return gesture(Gesture::Tend, at(0.3)),
+        // Both paws up, and then a dance.
+        BeatKind::Reunion if p < 0.4 => Gesture::Cheer,
+        BeatKind::Reunion => return gesture(Gesture::Bop, at(0.4)),
+        // Chin up and a flourish, then down low.
+        BeatKind::SquareUp if p < 0.55 => Gesture::Strut,
+        BeatKind::SquareUp => return gesture(Gesture::Crouch, at(0.55)),
+        // Paws folded and nose in the air, and then both paws up.
+        BeatKind::Forgive if p < 0.4 => Gesture::Huff,
+        BeatKind::Forgive => return gesture(Gesture::Cheer, at(0.4)),
     };
     gesture(pose, beat.elapsed)
 }
@@ -119,6 +134,16 @@ pub(super) fn beat_expression(beat: Beat) -> ExpressionKind {
         BeatKind::Relieved => ExpressionKind::Affectionate,
         BeatKind::Amused if p < 0.4 => ExpressionKind::Curious,
         BeatKind::Amused => ExpressionKind::Joy,
+        BeatKind::StandUp if p < 0.2 => ExpressionKind::Startled,
+        BeatKind::StandUp => ExpressionKind::Determined,
+        BeatKind::Comfort if p < 0.3 => ExpressionKind::Worried,
+        BeatKind::Comfort => ExpressionKind::Affectionate,
+        BeatKind::Reunion if p < 0.4 => ExpressionKind::Joy,
+        BeatKind::Reunion => ExpressionKind::Affectionate,
+        BeatKind::SquareUp if p < 0.55 => ExpressionKind::Smug,
+        BeatKind::SquareUp => ExpressionKind::Determined,
+        BeatKind::Forgive if p < 0.4 => ExpressionKind::Grumpy,
+        BeatKind::Forgive => ExpressionKind::Joy,
         _ => ExpressionKind::Content,
     }
 }
