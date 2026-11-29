@@ -446,6 +446,7 @@ fn closest_companion_uses_canonical_shared_records() {
             familiarity: 20,
             playfulness: 0,
             avoidance: 0,
+            ..CreatureRelationship::default()
         },
         CreatureRelationship {
             a: 1,
@@ -454,6 +455,7 @@ fn closest_companion_uses_canonical_shared_records() {
             familiarity: 80,
             playfulness: 0,
             avoidance: 100,
+            ..CreatureRelationship::default()
         },
     ];
     assert_eq!(closest_companion(&relationships, 1), Some(2));

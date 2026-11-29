@@ -95,7 +95,9 @@ fn vignette_cast<'a>(save: &'a SaveFile, entry: &JournalEntry) -> Vec<&'a Creatu
     let find = |id: CreatureId| save.creatures.iter().find(|c| c.id == id);
     match entry.moment {
         JournalMoment::Ritual(_) => save.creatures.iter().take(4).collect(),
-        JournalMoment::Friendship(friend) => entry
+        JournalMoment::Friendship(friend)
+        | JournalMoment::FellOut(friend)
+        | JournalMoment::MadeUp(friend) => entry
             .creature
             .and_then(find)
             .into_iter()

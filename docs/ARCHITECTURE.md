@@ -1147,10 +1147,17 @@ an ordinary `Traverse` target through `ActionChoice`; it does not add a pathfind
 ## Creature-bond projection
 
 The save owns at most fifteen canonical unordered `CreatureRelationship` records, one for each
-possible pair in a six-creature colony. Each record has two stable IDs and four `u8` scores: affinity,
-familiarity, playfulness, and avoidance. The scores themselves therefore consume exactly four raw
-bytes per pair. Pair values saturate in `0..=255`; positive and contrary contact can move them in
-both directions without changing either creature's innate genome.
+possible pair in a six-creature colony. Each record has two stable IDs, four `u8` scores the two
+share — affinity, familiarity, playfulness, and avoidance — and, since save version 36, two pairs
+of `u8` scores that belong to one of them each: `wariness` and `irritation`, as `[a's, b's]`. A
+timid companion can be shy of a boisterous one that has no idea, and one can be cross with another
+that feels nothing of the kind. Pair values saturate in `0..=255`; positive and contrary contact
+can move them in both directions without changing either creature's innate genome.
+`CreatureRelationship::aversion(id)` is how much one of the two would rather keep away from the
+other — the shared avoidance or its own wariness or crossness, whichever is strongest — and is
+what every choice that used to read avoidance now reads, from the side of whoever is choosing;
+`tension()` is how near the pair is to a squabble. A feeling shows from 64 (`FEELING_SHOWS`) and
+is a strong one from 128 (`FEELING_STRONG`).
 
 The existing 60-active-second observation pass also accumulates calm proximity in runtime-only
 pair timers. Each completed five-minute interval emits one compact bond experience and discards the
@@ -1161,16 +1168,100 @@ home neither builds a bond nor spends the calm minutes a pair had already gather
 targeted actions emit the other bond experiences. No encounter list, target route, object
 ownership, or social history is serialized.
 
-The Colony page reads the same records back as "How everyone gets along": every pair once, under
-the first of four headings it meets — keeping their distance (avoidance at least 160), close
-friends (affinity at least 112), playmates (playfulness at least 72), and still getting to know each
-other — ordered by closeness within a heading and described with the profile's own bond and play
-labels. A pair with no record yet has not spent time together. Nothing is inferred beyond the four
-scores and the two temperaments, so the card never suggests an event the colony did not record. A
-pair that plays a lot is playful or very playful; otherwise their temperaments say how they are
-together: two feisty ones are squabbling, two troublemakers partners in mischief, a grump with
-someone of the other temper an odd couple, two solitary ones quiet company, two calm ones easy
-company, and close friends cozy; anyone else is polite.
+### Chemistry
+
+`chemistry.rs` says how readily an experience lands on one pair rather than another. A pair's
+`Chemistry` is read from the two temperaments and a quirk mixed from the two ids, is never saved,
+and is the same every time it is asked. It has an `ease` (0.5 to 1.4: how readily warm moments
+draw the two closer, highest for two alike in sociability, playfulness, energy and affection), a
+`liveliness` (how readily games make them playful together), and two one-sided measures from 0 to
+1: `touchiness`, how readily each gets cross with the other (feistiness, being a grump, and the
+other being the more energetic and impulsive, less for an affectionate one), and `timidity`, how
+readily each grows wary of the other (low boldness and suspicion, against how bold, energetic and
+feisty the other is). The quirk makes about one direction in five touchier than its temperaments
+say: two that simply rub each other the wrong way.
+
+Ease also sets how close a pair grows however much time it spends together
+(`natural_affinity`: as close as two can be for two with a great deal in common, cozy for most,
+no more than friendly for two with little), and liveliness how playful (`natural_playfulness`).
+A gain counts for less the nearer a pair is to that, so a colony no longer ends with every pair
+at the top of every score; a pair already best friends (`BEST_FRIENDS`, affinity 200) keeps a
+tenth of each gain whatever its chemistry, so two who were best friends before chemistry had a
+say stay so while they keep it up.
+
+`Chemistry::land` applies an experience: the shared scores move as `shared_change` says, positive
+affinity scaled by ease and positive playfulness by liveliness and both by the room left, and the
+one-sided scores move on the side they belong to. A warm moment takes a little off each one's
+crossness and wariness, and a kindness done to a wary one — a hello, a find brought over — takes
+more off its wariness. What one does to another lands on the other alone: a toy taken, a prank
+(`Pranked`), the fuss somebody else got (`Envied`), a fright (`Spooked`) and a snub (`Snubbed`)
+raise the crossness or wariness of whoever it happened to by its touchiness or timidity, so the
+same pounce is a game to a steady companion and a fright to a timid one; and one really touchy
+(past 0.4) minds simply being come over to, so a grump has soon had enough of a lively
+companion's hellos. A squabble raises both, and `MadeUp` takes 64 off each one's crossness, 48
+off the distance they keep and 32 off each one's wariness. Fractions are turned into whole points
+by chance, on a `chemistry` stream of the colony's own, so no other stream moves.
+
+The one-sided experiences come from things the colony already did on screen: a troublemaker's
+pounce, a jealous huff at somebody else's pet, a toy taken, a companion sprinting up to one timid
+by nature (which starts, and is where wariness begins), a hello or an invitation turned away. A
+game between two touchy companions ends in a squabble now and then (a fifth of their `spark`, the
+lesser of the two touchinesses, once it is 0.3), and a pair standing close with a tension of 40 or
+more may squabble over nothing; both grumble and turn their backs. A squabble no longer needs the
+pair to be keeping their distance already. The first time a pair's tension reaches 128 the journal
+notes a falling-out (`JournalMoment::FellOut`).
+
+Every minute out and about, `fade_feelings` lets a little of each feeling go (0.08 of a point of
+crossness, 0.06 of avoidance, 0.04 of wariness), so left alone a cross mood that shows is gone in
+a couple of days of the app running and wariness takes longest; making up is the quick way. A
+pair that has shared nothing warm for half an hour also settles, a point of affinity every hour
+and a half and a point of playfulness every three quarters of an hour, down to half of what its
+chemistry makes of it. Two who still seek each other out lose nothing, and familiarity never
+fades.
+
+### Showing it
+
+`world/feelings.rs` is everything that makes a feeling visible, with beats and bubbles the colony
+already had and nothing saved beyond the scores. Each companion has one other in mind for one to
+two and a half minutes: drawn by weight, its closest friend most often and anyone else now and
+then, less often the less it likes them (`closeness_for`), so a colony's attention is no longer
+locked into its top pairs; with one other about it is that one, and a close friend sailing through
+the air is noticed whoever was in mind. Somebody said hello to, or shown a find, answers as it
+feels: cross with the caller, it huffs with its back turned and the hello counts as a snub; shy of
+the caller, it hides behind its paws and the hello still counts. One wary of another starts when
+that one walks up and then takes itself off — four and a half creature widths away, or in behind
+its closest friend where that puts the friend between them — and one merely cross walks off
+without hiding. A pair with a tension of 80 or more has something to make up: one of them, the
+sooner the more affectionate, goes over with a hello or its next find, the other lets it or does
+not (less readily the crosser it is), and a pair is left alone for four to ten minutes after a
+try. In the village a caller is welcomed more coolly the more its host would rather keep away, a
+cross host's no is a huff and counts as a snub, a shy one answers from behind its paws, and a warm
+welcome between two with something between them, warm or shy, is the two making it up, and
+the wait between tries counts down on the village's own tick (`Feelings::wait_to_mend`), the one
+part of `feelings.rs` that runs there; fading runs wherever the colony is, from the observation
+pass. A making-up that had
+something to make up is written in the journal (`JournalMoment::MadeUp`). Invitations to play are
+taken up less readily by one cross with whoever asked, except that rivals — a playful pair cross
+with each other both ways — take up a contest more readily than anyone.
+
+The notebook says how each pair stands in one word, from one side
+(`clubhouse::story::friend_word`): what is between them first — keep apart, rivals, shy of or
+cross with (and, on the other's page, shies away or in a huff), squabbles — and then how close
+they have grown and how much they play: best friends (affinity at least 200), a pair of
+troublemakers in mischief, an odd couple, cozy, playmates, warming up, polite. The Colony page
+lists every pair once under the first of five headings it meets — keeping their distance, with
+something between them, close friends, playmates, still getting to know each other — and names
+whoever has a one-sided feeling first, so a row reads the way round it is. Nothing is inferred
+beyond the scores and the two temperaments, so the page never suggests an event the colony did not
+record. The Today page can notice whoever keeps clear of somebody just now
+(`Observation::KeepsClearOf`), with how often the other was seen to put it out, counted in the
+pair's tally (`upsets`, one count each way).
+
+`formiga-tools feelings-sheet [--colony COLONY.json]` draws every way a feeling shows, played by
+the companions of a colony file or the sheet's usual subjects: the huff at a hello, the answer
+from behind the paws, the start and the hiding, the walk off behind a friend, words had, a stamp
+at a toy taken, and making up. `formiga-tools bonds-watch` (see `docs/BUILD.md`) lives colonies
+for some days and writes down how every pair stands.
 
 At action boundaries, utility selection receives the preferred pair as a `BondContext`. A
 runtime-only `BondPlan` can approach through `Follow` and then execute an existing targeted action.
@@ -1963,6 +2054,12 @@ on a friend resting nearby and pounces, and the friend jumps a second later, and
 companion left standing about for sixteen seconds now and then taps its foot. A pet a grump gets
 shows Grumble rather than Heart, and a grump that is secretly soft follows it with a Heart; the
 grump huffs at the hand under the Grumble rather than leaning into it.
+
+Two of these are also something that happened between a pair (see "Chemistry" under the bond
+projection): a jealous huff is held against whoever got the pet, and a pounce is for the friend it
+landed on to make something of. And two cues come back from the bonds: two who have just squabbled
+grumble and turn their backs on each other, and one whose toy went off with somebody stamps its
+foot at them if it is the touchy kind.
 
 A cue nobody is free for waits three seconds and is let go, and a companion has 45 to 100 seconds
 to itself after one of these moments. Reduced motion keeps the bubble and leaves out the pose.
@@ -3559,7 +3656,8 @@ a tested template filled from a record): the newest thing seen of it, dated, fir
 moment it shared with a friend ("Napped beside Tofu this morning, the ninth time I've seen it.")
 or the last moment the journal wrote down about it, whichever is newer, within a fortnight; what
 the notebook has noticed about it, as the Today page words it; its friends as small faces with one
-word under each ("cozy", "playmates", "squabbles"), closest first, each turning to that companion;
+word under each ("best friends", "playmates", "shy of"), closest first, each turning to that
+companion;
 its firsts ("Joined 5 Aug · first friend Tofu, 9 Sep · first find a key, 12 Sep"); and its little
 ways beside a 48-point frame of it doing its newest habit, drawn as the habit sheet draws it. A
 journal line about a find names it ("Moss found a key") where the scrapbook kept the same
@@ -4481,6 +4579,17 @@ home's `stays_out`: the residents its owner keeps out on the desktop when the ho
 Version 10 adds a home's `projects` and `tallies`: each household project Home has shown the owner
 and every stage of it finished, and the counts of things at home they count towards. Desktop keeps
 them with the home and never reads them, and keeps them as they were when an older Home answers.
+Version 14 carries how the household gets on beyond the bands a trip shares. `standings` is
+Desktop's word for how each pair in the house stands — `formiga_core::Standing`, the word the
+notebook writes — one per pair, lower id first, with `felt_by` naming whoever feels a one-sided
+one (`shy_of`, `cross_with`). `feelings` lists what one companion feels about another on its own
+account, wary or cross, as bands, and only where it shows (at least `Band::Medium`, which begins
+exactly at `FEELING_SHOWS`). A household where somebody has such a feeling asks for a reader of
+version 14, so an older Home says it is too new rather than taking the two for friends; one with
+none is opened by every Home as before, the new `standings` being a field an older one ignores.
+`formiga-travel`'s own format is unchanged, so Formiga Hill and Formiga Battle read exactly what
+they did. `likely_visitors` no longer lends a house anyone who is shy of or cross with somebody
+living there just now, or whom somebody there feels that way about.
 `project_household` takes the capabilities Desktop offers, and Desktop offers `visit_record`, and
 `indoors` to a Home that reads version 8: time together, moments for the journal, going next door
 and moving in all stay with Home until Desktop applies them.

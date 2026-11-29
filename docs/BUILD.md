@@ -198,6 +198,13 @@ cargo run --release -p formiga-tools -- tick-bench
 scripts/measure-macos.sh --state "four moving, busy desktop" --build "v0.58.0" --colony 4
 ```
 
+`cargo run --release -p formiga-tools -- bonds-watch [--colony FILE]... [--seeds N] [--days N]
+[--hours N] [--sample MINUTES]` lives colonies for some days of the app running — ones grown from
+a seed until full, or read from a colony file, which is only read — and prints one line of JSON
+per sample: every bond experience since the last by kind, every pair's scores and tally, and the
+journal's moments by kind. It reads nothing by name, so the same file built in a checkout of an
+earlier release runs beside this one for a before and after. It runs on one thread.
+
 `cargo run --release -p formiga-tools -- village-watch [--minutes N] [--seeds N] [--residents 1,3,6]
 [--bare]` keeps colonies at home and counts what they are seen to do, read only from what the
 overlay is given to draw: the share of time spent standing, walking, indoors and doing something,

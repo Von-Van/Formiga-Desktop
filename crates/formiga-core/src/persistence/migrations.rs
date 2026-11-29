@@ -215,6 +215,10 @@ const STEPS: &[Step] = &[
     // and the colony house handed on — and the visitors the colony remembers as individuals. An
     // older colony lives as it always did, and remembers everyone already in its guest book.
     Step::settle(34, |save, _| known_from_guest_book(save)),
+    // 36: what each of a pair feels about the other on its own account — how wary and how cross
+    // — and the count of times each was put out by the other. An older colony's pairs feel
+    // neither, and every score they already had is left exactly as it was.
+    Step::adds_only(35),
 ];
 
 /// The visitors a colony before version 35 had met, read from its guest book: each origin once,

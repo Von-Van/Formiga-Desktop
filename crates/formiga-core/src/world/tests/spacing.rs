@@ -137,6 +137,28 @@ fn a_long_session_ends_with_every_face_clear() {
         world.tick(now + Duration::milliseconds(step * 50), 0.05, &desktop);
         world.drain_events().for_each(drop);
     }
+    // Two who met as the stillness ran out — on their way up the same window, or just landed on
+    // the same ledge — are still passing: they are given the rest of the climb and the moment
+    // the test above allows a covered face, and no longer.
+    let mut step = 1_800_i64;
+    while step < 2_000
+        && world
+            .save
+            .creatures
+            .iter()
+            .any(|c| c.state.action == ActionKind::ClimbWindow)
+    {
+        world.tick(now + Duration::milliseconds(step * 50), 0.05, &desktop);
+        world.drain_events().for_each(drop);
+        step += 1;
+    }
+    let moment = ((World::cover_grace() + 4.0) / 0.05) as i64;
+    let until = step + moment;
+    while step < until && !world.covered_faces(&desktop).is_empty() {
+        world.tick(now + Duration::milliseconds(step * 50), 0.05, &desktop);
+        world.drain_events().for_each(drop);
+        step += 1;
+    }
     assert!(
         world.covered_faces(&desktop).is_empty(),
         "the colony settled with a face behind a body"

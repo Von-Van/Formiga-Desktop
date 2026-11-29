@@ -29,7 +29,7 @@ use formiga_core::meals::Food;
 use formiga_core::*;
 use std::path::PathBuf;
 
-const SCALE: u32 = 3;
+pub(crate) const SCALE: u32 = 3;
 /// One cell, in art pixels: room for a frame, a lift above it, and a window beside it.
 const CELL: (u32, u32) = (72, 76);
 /// Where the ground is in a cell, from its top.
@@ -204,7 +204,12 @@ fn shots(subject: &Creature) -> Vec<Shot> {
     shots
 }
 
-fn fill(pixels: &mut [u8], width: u32, (x, y, w, h): (i32, i32, i32, i32), color: [u8; 4]) {
+pub(crate) fn fill(
+    pixels: &mut [u8],
+    width: u32,
+    (x, y, w, h): (i32, i32, i32, i32),
+    color: [u8; 4],
+) {
     let height = (pixels.len() / 4) as u32 / width;
     for py in y.max(0)..(y + h) {
         for px in x.max(0)..(x + w) {
@@ -221,7 +226,7 @@ fn fill(pixels: &mut [u8], width: u32, (x, y, w, h): (i32, i32, i32, i32), color
 }
 
 /// Draws `canvas` with its top-left at art pixel (`x`, `y`) of the sheet.
-fn blit(
+pub(crate) fn blit(
     pixels: &mut [u8],
     width: u32,
     canvas: &Canvas,
