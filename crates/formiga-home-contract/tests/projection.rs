@@ -417,7 +417,7 @@ fn lodgers_go_in_with_the_household_they_live_with() {
 
 /// Every house of a colony without a companion carrying anatomy, and where nobody feels anything
 /// about anybody that shows, is written as household version 14, its residents in travel version
-/// 7, and still asks for household reader 12 or older and
+/// 8, and still asks for household reader 12 or older and
 /// travel reader 1: a Formiga Home built on Desktop 0.69.0 (household 12, travel 6) opens it as it
 /// always has. A house with anatomy among its residents asks for travel reader 7, which that Home
 /// says it cannot draw rather than calling it damaged.
@@ -427,7 +427,7 @@ fn a_house_without_anatomy_still_opens_in_a_0_69_0_home() {
     assert_eq!(snapshot.version, 14);
     assert!(snapshot.min_reader_version <= 12);
     assert!(snapshot.feelings.is_empty());
-    assert_eq!(snapshot.travel_version, 7);
+    assert_eq!(snapshot.travel_version, 8);
     assert_eq!(snapshot.travel_min_reader_version, 1);
     // What 0.69.0's `residents_readable` asked: at most its own travel version, 6.
     assert!(snapshot.travel_min_reader_version <= 6);

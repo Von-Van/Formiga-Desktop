@@ -17,6 +17,7 @@ pub mod formiga_travel::limits
 pub const formiga_travel::limits::MAX_ACK_BYTES: u64
 pub const formiga_travel::limits::MAX_CAPABILITIES: usize
 pub const formiga_travel::limits::MAX_EFFECTS: usize
+pub const formiga_travel::limits::MAX_FEELINGS: usize
 pub const formiga_travel::limits::MAX_HABITS: usize
 pub const formiga_travel::limits::MAX_NAME_CHARS: usize
 pub const formiga_travel::limits::MAX_PHRASE_CHARS: usize
@@ -26,6 +27,7 @@ pub const formiga_travel::limits::MAX_RELATIONSHIPS: usize
 pub const formiga_travel::limits::MAX_REWARD_ID_CHARS: usize
 pub const formiga_travel::limits::MAX_SNAPSHOT_BYTES: u64
 pub const formiga_travel::limits::MAX_SOUVENIRS: usize
+pub const formiga_travel::limits::MAX_STANDINGS: usize
 pub const formiga_travel::limits::MAX_TRAITS: usize
 pub const formiga_travel::limits::MAX_TRAIT_CHARS: usize
 pub const formiga_travel::limits::MAX_TRAVELERS: usize
@@ -37,6 +39,8 @@ pub fn formiga_travel::sample::colony(u8) -> formiga_core::model::save::SaveFile
 pub fn formiga_travel::sample::desktop() -> formiga_core::model::desktop::DesktopSnapshot
 pub fn formiga_travel::sample::farm_colony(u8) -> formiga_core::model::save::SaveFile
 pub fn formiga_travel::sample::snapshot() -> formiga_travel::TravelSnapshot
+pub fn formiga_travel::sample::snapshot_with_feelings() -> formiga_travel::TravelSnapshot
+pub fn formiga_travel::sample::with_feelings(formiga_core::model::save::SaveFile) -> formiga_core::model::save::SaveFile
 pub enum formiga_travel::AccessoryItem
 pub formiga_travel::AccessoryItem::Pin
 pub formiga_travel::AccessoryItem::Pin::trinket: u8
@@ -704,6 +708,48 @@ impl core::marker::Unpin for formiga_travel::ReturnEffect
 impl core::marker::UnsafeUnpin for formiga_travel::ReturnEffect
 impl core::panic::unwind_safe::RefUnwindSafe for formiga_travel::ReturnEffect
 impl core::panic::unwind_safe::UnwindSafe for formiga_travel::ReturnEffect
+pub enum formiga_travel::Standing
+pub formiga_travel::Standing::BestFriends
+pub formiga_travel::Standing::Cozy
+pub formiga_travel::Standing::CrossWith
+pub formiga_travel::Standing::KeepApart
+pub formiga_travel::Standing::Mischief
+pub formiga_travel::Standing::OddCouple
+pub formiga_travel::Standing::Playmates
+pub formiga_travel::Standing::Polite
+pub formiga_travel::Standing::Rivals
+pub formiga_travel::Standing::ShyOf
+pub formiga_travel::Standing::Squabbles
+pub formiga_travel::Standing::Unknown
+pub formiga_travel::Standing::WarmingUp
+impl formiga_travel::Standing
+pub const fn formiga_travel::Standing::one_sided(self) -> bool
+pub const fn formiga_travel::Standing::uneasy(self) -> bool
+pub const fn formiga_travel::Standing::word(self) -> core::option::Option<&'static str>
+impl core::clone::Clone for formiga_travel::Standing
+pub fn formiga_travel::Standing::clone(&self) -> Self
+impl core::cmp::Eq for formiga_travel::Standing
+impl core::cmp::PartialEq for formiga_travel::Standing
+pub fn formiga_travel::Standing::eq(&self, &Self) -> bool
+impl core::convert::From<formiga_core::standing::Standing> for formiga_travel::Standing
+pub fn formiga_travel::Standing::from(formiga_core::standing::Standing) -> Self
+impl core::fmt::Debug for formiga_travel::Standing
+pub fn formiga_travel::Standing::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for formiga_travel::Standing
+pub fn formiga_travel::Standing::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for formiga_travel::Standing
+impl core::marker::StructuralPartialEq for formiga_travel::Standing
+impl serde_core::ser::Serialize for formiga_travel::Standing
+pub fn formiga_travel::Standing::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for formiga_travel::Standing
+pub fn formiga_travel::Standing::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for formiga_travel::Standing
+impl core::marker::Send for formiga_travel::Standing
+impl core::marker::Sync for formiga_travel::Standing
+impl core::marker::Unpin for formiga_travel::Standing
+impl core::marker::UnsafeUnpin for formiga_travel::Standing
+impl core::panic::unwind_safe::RefUnwindSafe for formiga_travel::Standing
+impl core::panic::unwind_safe::UnwindSafe for formiga_travel::Standing
 pub enum formiga_travel::TailStyle
 pub formiga_travel::TailStyle::Curl
 pub formiga_travel::TailStyle::None
@@ -1084,6 +1130,31 @@ impl core::marker::Unpin for formiga_travel::DesignRecipe
 impl core::marker::UnsafeUnpin for formiga_travel::DesignRecipe
 impl core::panic::unwind_safe::RefUnwindSafe for formiga_travel::DesignRecipe
 impl core::panic::unwind_safe::UnwindSafe for formiga_travel::DesignRecipe
+pub struct formiga_travel::Feeling
+pub formiga_travel::Feeling::about: formiga_travel::TravelerId
+pub formiga_travel::Feeling::irritation: formiga_travel::Band
+pub formiga_travel::Feeling::wariness: formiga_travel::Band
+pub formiga_travel::Feeling::who: formiga_travel::TravelerId
+impl core::clone::Clone for formiga_travel::Feeling
+pub fn formiga_travel::Feeling::clone(&self) -> Self
+impl core::cmp::Eq for formiga_travel::Feeling
+impl core::cmp::PartialEq for formiga_travel::Feeling
+pub fn formiga_travel::Feeling::eq(&self, &Self) -> bool
+impl core::fmt::Debug for formiga_travel::Feeling
+pub fn formiga_travel::Feeling::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for formiga_travel::Feeling
+impl core::marker::StructuralPartialEq for formiga_travel::Feeling
+impl serde_core::ser::Serialize for formiga_travel::Feeling
+pub fn formiga_travel::Feeling::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for formiga_travel::Feeling
+pub fn formiga_travel::Feeling::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for formiga_travel::Feeling
+impl core::marker::Send for formiga_travel::Feeling
+impl core::marker::Sync for formiga_travel::Feeling
+impl core::marker::Unpin for formiga_travel::Feeling
+impl core::marker::UnsafeUnpin for formiga_travel::Feeling
+impl core::panic::unwind_safe::RefUnwindSafe for formiga_travel::Feeling
+impl core::panic::unwind_safe::UnwindSafe for formiga_travel::Feeling
 pub struct formiga_travel::Presentation
 pub formiga_travel::Presentation::reduce_motion: bool
 pub formiga_travel::Presentation::text_scale_percent: u8
@@ -1463,16 +1534,20 @@ pub formiga_travel::TravelSnapshot::capabilities: alloc::vec::Vec<formiga_travel
 pub formiga_travel::TravelSnapshot::colony_id: alloc::string::String
 pub formiga_travel::TravelSnapshot::created_at_utc: time::offset_date_time::OffsetDateTime
 pub formiga_travel::TravelSnapshot::desktop_version: alloc::string::String
+pub formiga_travel::TravelSnapshot::feelings: alloc::vec::Vec<formiga_travel::Feeling>
 pub formiga_travel::TravelSnapshot::format: alloc::string::String
 pub formiga_travel::TravelSnapshot::min_reader_version: u32
 pub formiga_travel::TravelSnapshot::presentation: formiga_travel::Presentation
 pub formiga_travel::TravelSnapshot::relationships: alloc::vec::Vec<formiga_travel::TravelRelationship>
 pub formiga_travel::TravelSnapshot::session_id: formiga_expansion_rulebook::ids::SessionId
+pub formiga_travel::TravelSnapshot::standings: alloc::vec::Vec<formiga_travel::TravelStanding>
 pub formiga_travel::TravelSnapshot::travelers: alloc::vec::Vec<formiga_travel::Traveler>
 pub formiga_travel::TravelSnapshot::version: u32
 impl formiga_travel::TravelSnapshot
 pub fn formiga_travel::TravelSnapshot::accepts_souvenir(&self, &str) -> bool
+pub fn formiga_travel::TravelSnapshot::feeling(&self, formiga_travel::TravelerId, formiga_travel::TravelerId) -> core::option::Option<&formiga_travel::Feeling>
 pub fn formiga_travel::TravelSnapshot::offers(&self, formiga_travel::Capability) -> bool
+pub fn formiga_travel::TravelSnapshot::standing(&self, formiga_travel::TravelerId, formiga_travel::TravelerId) -> core::option::Option<&formiga_travel::TravelStanding>
 pub fn formiga_travel::TravelSnapshot::traveler(&self, formiga_travel::TravelerId) -> core::option::Option<&formiga_travel::Traveler>
 impl core::clone::Clone for formiga_travel::TravelSnapshot
 pub fn formiga_travel::TravelSnapshot::clone(&self) -> Self
@@ -1496,6 +1571,31 @@ impl core::marker::Unpin for formiga_travel::TravelSnapshot
 impl core::marker::UnsafeUnpin for formiga_travel::TravelSnapshot
 impl core::panic::unwind_safe::RefUnwindSafe for formiga_travel::TravelSnapshot
 impl core::panic::unwind_safe::UnwindSafe for formiga_travel::TravelSnapshot
+pub struct formiga_travel::TravelStanding
+pub formiga_travel::TravelStanding::a: formiga_travel::TravelerId
+pub formiga_travel::TravelStanding::b: formiga_travel::TravelerId
+pub formiga_travel::TravelStanding::felt_by: core::option::Option<formiga_travel::TravelerId>
+pub formiga_travel::TravelStanding::standing: formiga_travel::Standing
+impl core::clone::Clone for formiga_travel::TravelStanding
+pub fn formiga_travel::TravelStanding::clone(&self) -> Self
+impl core::cmp::Eq for formiga_travel::TravelStanding
+impl core::cmp::PartialEq for formiga_travel::TravelStanding
+pub fn formiga_travel::TravelStanding::eq(&self, &Self) -> bool
+impl core::fmt::Debug for formiga_travel::TravelStanding
+pub fn formiga_travel::TravelStanding::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for formiga_travel::TravelStanding
+impl core::marker::StructuralPartialEq for formiga_travel::TravelStanding
+impl serde_core::ser::Serialize for formiga_travel::TravelStanding
+pub fn formiga_travel::TravelStanding::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for formiga_travel::TravelStanding
+pub fn formiga_travel::TravelStanding::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for formiga_travel::TravelStanding
+impl core::marker::Send for formiga_travel::TravelStanding
+impl core::marker::Sync for formiga_travel::TravelStanding
+impl core::marker::Unpin for formiga_travel::TravelStanding
+impl core::marker::UnsafeUnpin for formiga_travel::TravelStanding
+impl core::panic::unwind_safe::RefUnwindSafe for formiga_travel::TravelStanding
+impl core::panic::unwind_safe::UnwindSafe for formiga_travel::TravelStanding
 pub struct formiga_travel::TravelTail
 pub formiga_travel::TravelTail::length: u8
 pub formiga_travel::TravelTail::style: formiga_travel::TailStyle

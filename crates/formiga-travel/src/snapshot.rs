@@ -541,6 +541,119 @@ pub struct TravelRelationship {
     pub avoidance: Band,
 }
 
+/// How a pair stands, in Desktop's own word for it: what its notebook writes for the two. Since
+/// travel version 8. Hill should treat [`Standing::Unknown`] as no particular standing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Standing {
+    /// The two keep their distance from each other.
+    KeepApart,
+    /// A playful pair cross with each other both ways, who never pass up a contest.
+    Rivals,
+    /// One is shy of the other: [`TravelStanding::felt_by`] says which.
+    ShyOf,
+    /// One is cross with the other: [`TravelStanding::felt_by`] says which.
+    CrossWith,
+    /// Something between them, not enough to show on either: given to squabbling.
+    Squabbles,
+    BestFriends,
+    /// Two troublemakers who play together.
+    Mischief,
+    /// A grump and somebody of the other temper who have warmed to each other anyway.
+    OddCouple,
+    Cozy,
+    Playmates,
+    WarmingUp,
+    Polite,
+    /// A standing a newer Desktop writes that this build does not know.
+    #[serde(other)]
+    Unknown,
+}
+
+impl Standing {
+    /// Whether there is something between the two just now, as far as this build knows.
+    pub const fn uneasy(self) -> bool {
+        matches!(
+            self,
+            Self::KeepApart | Self::Rivals | Self::ShyOf | Self::CrossWith | Self::Squabbles
+        )
+    }
+
+    /// Whether it is what only one of the two feels.
+    pub const fn one_sided(self) -> bool {
+        matches!(self, Self::ShyOf | Self::CrossWith)
+    }
+
+    /// Desktop's word for it, as its notebook writes it: "best friends", "shy of", "rivals".
+    /// [`Standing::Unknown`] has none.
+    pub const fn word(self) -> Option<&'static str> {
+        Some(match self {
+            Self::KeepApart => "keep apart",
+            Self::Rivals => "rivals",
+            Self::ShyOf => "shy of",
+            Self::CrossWith => "cross with",
+            Self::Squabbles => "squabbles",
+            Self::BestFriends => "best friends",
+            Self::Mischief => "mischief",
+            Self::OddCouple => "odd couple",
+            Self::Cozy => "cozy",
+            Self::Playmates => "playmates",
+            Self::WarmingUp => "warming up",
+            Self::Polite => "polite",
+            Self::Unknown => return None,
+        })
+    }
+}
+
+impl From<core::Standing> for Standing {
+    /// Desktop's standing for a pair as a trip says it: the pair's, with who feels a one-sided one
+    /// said beside it rather than in the word.
+    fn from(standing: core::Standing) -> Self {
+        use core::Standing as S;
+        match standing {
+            S::KeepApart => Self::KeepApart,
+            S::Rivals => Self::Rivals,
+            S::ShyOf | S::ShiesAway => Self::ShyOf,
+            S::CrossWith | S::InAHuff => Self::CrossWith,
+            S::Squabbles => Self::Squabbles,
+            S::BestFriends => Self::BestFriends,
+            S::Mischief => Self::Mischief,
+            S::OddCouple => Self::OddCouple,
+            S::Cozy => Self::Cozy,
+            S::Playmates => Self::Playmates,
+            S::WarmingUp => Self::WarmingUp,
+            S::Polite => Self::Polite,
+        }
+    }
+}
+
+/// How one pair of travelers stands, since travel version 8. The pair is written lower id first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TravelStanding {
+    pub a: TravelerId,
+    pub b: TravelerId,
+    pub standing: Standing,
+    /// For a one-sided standing, which of the two feels it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub felt_by: Option<TravelerId>,
+}
+
+/// What one traveler feels about another on its own account, since travel version 8. One-sided:
+/// a timid companion can be shy of a boisterous one that has no idea, and one can be cross with
+/// another that feels nothing of the kind. Only a feeling that shows travels, so one of the two
+/// bands is at least [`Band::Medium`]; `High` is a strong one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Feeling {
+    /// Who feels it.
+    pub who: TravelerId,
+    /// Whom it is about.
+    pub about: TravelerId,
+    /// How wary `who` is of `about`: it starts when `about` comes close and keeps its distance.
+    pub wariness: Band,
+    /// How cross `who` is with `about`: it answers a hello with a huff and its back turned.
+    pub irritation: Band,
+}
+
 /// The colony as it leaves for Hill.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TravelSnapshot {
@@ -564,6 +677,13 @@ pub struct TravelSnapshot {
     pub travelers: Vec<Traveler>,
     #[serde(default)]
     pub relationships: Vec<TravelRelationship>,
+    /// How each pair of travelers stands, in Desktop's own word for it, since version 8. Empty in
+    /// a snapshot from an older Desktop, which a reader takes as nothing known beyond the bands.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub standings: Vec<TravelStanding>,
+    /// What any traveler feels about another on its own account, where it shows, since version 8.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feelings: Vec<Feeling>,
     #[serde(default)]
     pub presentation: Presentation,
 }
@@ -591,12 +711,34 @@ impl TravelSnapshot {
                 .to_vec(),
             travelers: Vec::new(),
             relationships: Vec::new(),
+            standings: Vec::new(),
+            feelings: Vec::new(),
             presentation: Presentation::default(),
         }
     }
 
     pub fn traveler(&self, id: TravelerId) -> Option<&Traveler> {
         self.travelers.iter().find(|traveler| traveler.id == id)
+    }
+
+    /// How two travelers stand, whichever way round they are named. `None` for a snapshot from
+    /// before version 8, or a pair Desktop said nothing about.
+    pub fn standing(&self, one: TravelerId, other: TravelerId) -> Option<&TravelStanding> {
+        let (a, b) = if one <= other {
+            (one, other)
+        } else {
+            (other, one)
+        };
+        self.standings
+            .iter()
+            .find(|pair| pair.a == a && pair.b == b)
+    }
+
+    /// What `who` feels about `about` on its own account, where it shows.
+    pub fn feeling(&self, who: TravelerId, about: TravelerId) -> Option<&Feeling> {
+        self.feelings
+            .iter()
+            .find(|feeling| feeling.who == who && feeling.about == about)
     }
 
     pub fn offers(&self, capability: Capability) -> bool {
@@ -674,6 +816,43 @@ impl Document for TravelSnapshot {
             }
             if !pairs.insert((pair.a, pair.b)) {
                 return Err(invalid("a pair is listed twice"));
+            }
+        }
+        if self.standings.len() > MAX_STANDINGS || self.feelings.len() > MAX_FEELINGS {
+            return Err(invalid("too many standings or feelings"));
+        }
+        let mut stood = BTreeSet::new();
+        for pair in &self.standings {
+            // A standing this build does not know may still name who feels it.
+            let named = match pair.felt_by {
+                Some(who) => {
+                    (pair.standing.one_sided() || pair.standing == Standing::Unknown)
+                        && (who == pair.a || who == pair.b)
+                }
+                None => !pair.standing.one_sided(),
+            };
+            if pair.a >= pair.b
+                || !ids.contains(&pair.a)
+                || !ids.contains(&pair.b)
+                || !named
+                || !stood.insert((pair.a, pair.b))
+            {
+                return Err(invalid(
+                    "a standing is not of two travelers, listed once, lower id first",
+                ));
+            }
+        }
+        let mut felt = BTreeSet::new();
+        for feeling in &self.feelings {
+            if feeling.who == feeling.about
+                || !ids.contains(&feeling.who)
+                || !ids.contains(&feeling.about)
+                || feeling.wariness.max(feeling.irritation) < Band::Medium
+                || !felt.insert((feeling.who, feeling.about))
+            {
+                return Err(invalid(
+                    "a feeling is not one that shows between two travelers, listed once",
+                ));
             }
         }
         Ok(())

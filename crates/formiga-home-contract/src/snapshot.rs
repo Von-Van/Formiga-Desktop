@@ -295,6 +295,10 @@ impl HomeSnapshot {
                 .cloned()
                 .collect(),
             relationships: self.relationships.clone(),
+            // How the house's pairs stand and what they feel are Home's own to say (`standings`,
+            // `feelings`); a trip's, since travel version 8, are left unsaid here.
+            standings: Vec::new(),
+            feelings: Vec::new(),
             presentation: self.presentation,
         }
     }

@@ -2,4 +2,4 @@
 
 // Each test file uses its own share of these.
 #[allow(unused_imports)]
-pub use formiga_travel::sample::{MADE, colony, farm_colony};
+pub use formiga_travel::sample::{MADE, colony, farm_colony, with_feelings};
