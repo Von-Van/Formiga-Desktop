@@ -1239,9 +1239,9 @@ impl World {
             } else {
                 reply
             };
-            // A warm welcome from one of two with something between them is the two making it
-            // up, in the village as on the desktop.
-            if reply == Reply::Warm
+            // A welcome from one of two with something between them, warm or shy, is the two
+            // making it up, in the village as on the desktop.
+            if reply != Reply::Decline
                 && feeling.is_some_and(|r| r.tension() >= feelings::MENDABLE_TENSION)
                 && !self.feelings.mending(invite.from, invite.to)
             {

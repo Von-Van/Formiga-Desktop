@@ -1236,7 +1236,10 @@ sooner the more affectionate, goes over with a hello or its next find, the other
 not (less readily the crosser it is), and a pair is left alone for four to ten minutes after a
 try. In the village a caller is welcomed more coolly the more its host would rather keep away, a
 cross host's no is a huff and counts as a snub, a shy one answers from behind its paws, and a warm
-welcome between two with something between them is the two making it up. A making-up that had
+welcome between two with something between them, warm or shy, is the two making it up, and
+the wait between tries counts down on the village's own tick (`Feelings::wait_to_mend`), the one
+part of `feelings.rs` that runs there; fading runs wherever the colony is, from the observation
+pass. A making-up that had
 something to make up is written in the journal (`JournalMoment::MadeUp`). Invitations to play are
 taken up less readily by one cross with whoever asked, except that rivals — a playful pair cross
 with each other both ways — take up a contest more readily than anyone.
