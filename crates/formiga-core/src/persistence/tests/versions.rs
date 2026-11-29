@@ -1252,3 +1252,79 @@ fn v35_keeps_lodgings_and_known_visitors_and_older_colonies_remember_their_guest
     assert_eq!(loaded.visitors.known(&fig).unwrap().friends, [founder]);
     let _ = fs::remove_dir_all(directory);
 }
+
+/// Version 36 added what each of a pair feels about the other on its own account. A colony from
+/// before it feels none of that and keeps every score it had, so two who were as close as two
+/// can be still are; and what a colony feels now is written and read back, the right way round
+/// even for a pair a file names the other way.
+#[test]
+fn v36_keeps_one_sided_feelings_and_older_colonies_keep_every_bond_exactly_as_it_was() {
+    let desktop = crate::DesktopSnapshot::default();
+    let now = datetime!(2026-11-28 12:00 UTC);
+    let world = crate::World::new([36; 32], now, &desktop);
+    let mut save = world.save.clone();
+    let first = save.creatures[0].id;
+    let mut second = save.creatures[0].clone();
+    second.id = first + 1;
+    second.colony_order = 1;
+    second.name = "Second".into();
+    save.creatures.push(second);
+    let mut best_friends = crate::CreatureRelationship::new(first, first + 1).unwrap();
+    best_friends.affinity = 255;
+    best_friends.familiarity = 255;
+    best_friends.playfulness = 255;
+    best_friends.avoidance = 7;
+    save.relationships = vec![best_friends];
+    save.tallies = vec![crate::PairTally {
+        a: first,
+        b: first + 1,
+        tally: crate::RelationshipTally {
+            plays: 14_415,
+            ..Default::default()
+        },
+    }];
+
+    let mut value = serde_json::to_value(&save).unwrap();
+    for pair in value["relationships"].as_array_mut().unwrap() {
+        let pair = pair.as_object_mut().unwrap();
+        pair.remove("wariness");
+        pair.remove("irritation");
+    }
+    value["tallies"][0]["tally"]
+        .as_object_mut()
+        .unwrap()
+        .remove("upsets");
+    value["save_version"] = 35.into();
+    let migrated = migrate(value, 35).unwrap();
+    assert_eq!(migrated.save_version, crate::SAVE_VERSION);
+    assert_eq!(migrated.relationships, [best_friends]);
+    assert_eq!(migrated.relationships[0].wariness, [0, 0]);
+    assert_eq!(migrated.relationships[0].irritation, [0, 0]);
+    assert_eq!(migrated.tallies[0].tally.plays, 14_415);
+    assert_eq!(migrated.tallies[0].tally.upsets, [0, 0]);
+
+    // Written and read back, what each feels is kept, on the side that feels it.
+    let mut save = migrated;
+    save.relationships[0].wariness = [0, 90];
+    save.relationships[0].irritation = [33, 0];
+    save.tallies[0].tally.upsets = [2, 11];
+    let directory = std::env::temp_dir().join(format!("formiga-v36-{}", std::process::id()));
+    let store = SaveStore::new(directory.join("colony.json"));
+    store.save(&save).unwrap();
+    let loaded = store.load().unwrap().unwrap();
+    assert_eq!(loaded.relationships, save.relationships);
+    assert_eq!(loaded.tallies, save.tallies);
+    let _ = fs::remove_dir_all(directory);
+
+    // A file that names the pair the other way round means the same two feelings.
+    let mut value = serde_json::to_value(&save).unwrap();
+    let pair = value["relationships"][0].as_object_mut().unwrap();
+    pair.insert("a".into(), (first + 1).into());
+    pair.insert("b".into(), first.into());
+    pair.insert("wariness".into(), serde_json::json!([90, 0]));
+    pair.insert("irritation".into(), serde_json::json!([0, 33]));
+    let turned = migrate(value, crate::SAVE_VERSION).unwrap();
+    assert_eq!(turned.relationships, save.relationships);
+    assert_eq!(turned.relationships[0].wariness_of(first + 1), 90);
+    assert_eq!(turned.relationships[0].irritation_of(first), 33);
+}

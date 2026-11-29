@@ -415,16 +415,18 @@ fn lodgers_go_in_with_the_household_they_live_with() {
     }
 }
 
-/// Every house of a colony without a companion carrying anatomy is written as household version
-/// 13, its residents in travel version 7, and still asks for household reader 12 or older and
+/// Every house of a colony without a companion carrying anatomy, and where nobody feels anything
+/// about anybody that shows, is written as household version 14, its residents in travel version
+/// 7, and still asks for household reader 12 or older and
 /// travel reader 1: a Formiga Home built on Desktop 0.69.0 (household 12, travel 6) opens it as it
 /// always has. A house with anatomy among its residents asks for travel reader 7, which that Home
 /// says it cannot draw rather than calling it damaged.
 #[test]
 fn a_house_without_anatomy_still_opens_in_a_0_69_0_home() {
     let snapshot = sample::snapshot();
-    assert_eq!(snapshot.version, 13);
+    assert_eq!(snapshot.version, 14);
     assert!(snapshot.min_reader_version <= 12);
+    assert!(snapshot.feelings.is_empty());
     assert_eq!(snapshot.travel_version, 7);
     assert_eq!(snapshot.travel_min_reader_version, 1);
     // What 0.69.0's `residents_readable` asked: at most its own travel version, 6.
@@ -458,4 +460,112 @@ fn a_house_without_anatomy_still_opens_in_a_0_69_0_home() {
     .expect("a house opens");
     assert_eq!(snapshot.travel_min_reader_version, 7);
     assert!(snapshot.residents_readable(), "this build draws it");
+}
+
+/// Since version 14 a household says how each pair in it stands, in Desktop's own word, and what
+/// anyone feels about another on its own account where it shows. One with such a feeling asks
+/// for a Home that reads it, so an older one says it is too new rather than taking the two for
+/// friends; nobody keeping clear of somebody in the house is lent to it as a friend; and a
+/// snapshot that names a feeling wrongly is refused.
+#[test]
+fn a_household_says_how_each_pair_stands_and_what_one_feels_about_another() {
+    let plain = sample::snapshot();
+    assert_eq!(plain.min_reader_version, 1);
+    let pairs = (plain.residents.len() + plain.visitors.len())
+        * (plain.residents.len() + plain.visitors.len() - 1)
+        / 2;
+    assert_eq!(plain.standings.len(), pairs, "one word for every pair");
+    assert!(plain.standings.iter().all(|pair| pair.a < pair.b));
+    let little = plain.residents[1].id;
+    let friend = plain.visitors[0].id;
+    assert!(plain.standing(friend, little).is_some());
+
+    // The little one grows shy of the friend who comes round, who has no idea.
+    let mut save = sample::colony();
+    let keeper = sample::keeper(&save);
+    let visitors = likely_visitors(&save, keeper);
+    let bond = match save
+        .relationships
+        .iter()
+        .position(|bond| bond.contains(little.0) && bond.contains(friend.0))
+    {
+        Some(index) => &mut save.relationships[index],
+        None => {
+            let new = formiga_core::CreatureRelationship::new(little.0, friend.0).unwrap();
+            save.relationships.push(new);
+            save.relationships.last_mut().unwrap()
+        }
+    };
+    let side = bond.side(little.0).unwrap();
+    bond.wariness[side] = 150;
+    let open = |save: &formiga_core::SaveFile, visitors: &[formiga_core::CreatureId]| {
+        project_household(
+            save,
+            keeper,
+            visitors,
+            &HomeCapability::ALL,
+            session(),
+            sample::MADE + Duration::days(sample::DAYS_LIVED),
+            "test",
+        )
+        .unwrap()
+    };
+    let shy = open(&save, &visitors);
+    assert_eq!(shy.version, 14);
+    assert_eq!(shy.min_reader_version, FEELINGS_READER_VERSION);
+    assert_eq!(
+        shy.feelings,
+        [Feeling {
+            who: little,
+            about: friend,
+            wariness: Band::High,
+            irritation: Band::None,
+        }]
+    );
+    assert_eq!(
+        shy.feeling(friend, little),
+        None,
+        "the friend feels nothing"
+    );
+    let stands = shy.standing(little, friend).unwrap();
+    assert_eq!(stands.standing, HomeStanding::ShyOf);
+    assert_eq!(stands.felt_by, Some(little));
+    assert!(stands.standing.uneasy() && stands.standing.one_sided());
+    // The bands a trip carries say nothing of it, as before.
+    assert_eq!(
+        shy.relationships,
+        open(&sample::colony(), &visitors).relationships
+    );
+    // Written and read back, it is the same household.
+    let read: HomeSnapshot = decode(&encode(&shy).unwrap()).unwrap();
+    assert_eq!(read, shy);
+
+    // Somebody cross with the keeper is not a friend to lend it, however close they are.
+    let mut cross = sample::colony();
+    for bond in &mut cross.relationships {
+        if bond.contains(keeper) && bond.contains(friend.0) {
+            bond.irritation = [200, 200];
+        }
+    }
+    assert!(!likely_visitors(&cross, keeper).contains(&friend.0));
+
+    // A feeling too faint to show, one about oneself, and a household that names a feeling
+    // without asking for a reader that knows it are all refused.
+    let mut faint = shy.clone();
+    faint.feelings[0].wariness = Band::Low;
+    assert!(faint.validate().is_err());
+    let mut own = shy.clone();
+    own.feelings[0].about = little;
+    assert!(own.validate().is_err());
+    let mut unread = shy.clone();
+    unread.min_reader_version = 1;
+    assert!(unread.validate().is_err());
+    let mut unnamed = shy.clone();
+    unnamed
+        .standings
+        .iter_mut()
+        .find(|pair| pair.standing == HomeStanding::ShyOf)
+        .unwrap()
+        .felt_by = None;
+    assert!(unnamed.validate().is_err());
 }

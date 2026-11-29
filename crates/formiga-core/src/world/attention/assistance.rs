@@ -95,7 +95,7 @@ impl World {
             .filter(|c| {
                 !self.save.relationships.iter().any(|b| {
                     ((b.a == actor && b.b == c.id) || (b.b == actor && b.a == c.id))
-                        && b.avoidance > 128
+                        && b.aversion(c.id) > 128
                 })
             })
             .filter_map(|c| {

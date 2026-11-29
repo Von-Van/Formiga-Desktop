@@ -62,6 +62,7 @@
 //! | 11 | Keepsakes from Formiga Battle in the inventory, as a `battle_keepsake` source: a trophy and a medal for the Backyard Cup. No other new fields; an older Home shows one on its card |
 //! | 12 | Desktop 0.68.0. No new fields: residents are written in travel version 6, so one sculpted in Formiga Farm is itself in the house too |
 //! | 13 | Desktop 0.69.1. No new fields: residents are written in travel version 7, so one with anatomy among its details asks for a Home that reads it |
+//! | 14 | A snapshot's `standings`: Desktop's word for how each pair in the house stands (best friends, rivals, shy of, …), and its `feelings`: what one companion feels about another on its own account, wary or cross, where it shows. A household with any feeling asks for a reader of version 14, so an older Home does not take the two for friends; one with none is read by every Home as before |
 //!
 //! The golden fixtures under `tests/fixtures` are every version as it was first written, and must
 //! keep reading.
@@ -88,15 +89,21 @@ pub use document::{
     write_document,
 };
 pub use formiga_expansion_rulebook::SessionId;
+pub use formiga_travel::Band;
 pub use formiga_travel::TravelerId;
 pub use ids::{CatalogId, DisplayId};
 pub use inventory::{DisplayItem, DisplayMode, DisplaySource, Ink, find_modes, souvenir_modes};
-pub use projection::{ProjectionError, colony_key, likely_visitors, project_household};
+pub use projection::{
+    FEELINGS_READER_VERSION, ProjectionError, colony_key, likely_visitors, project_household,
+};
 pub use replies::{
     AckRefusal, HomeAck, HomeEffect, HomeIndoors, HomeRecall, HomeReceipt, HomeResult,
     RecallReason, SessionSeal, Together,
 };
-pub use snapshot::{HomeCapability, HomeSnapshot, HouseStyle, Household, Neighbour};
+pub use snapshot::{
+    Feeling, HomeCapability, HomeSnapshot, HomeStanding, HouseStyle, Household, Neighbour,
+    PairStanding,
+};
 pub use state::{
     Door, FavouriteKind, HomeMoment, HomeState, HouseholdHome, JournalEntry, Liked, Liking,
     Memento, MementoKind, PlacedDisplay, PlacedPiece, PlanPoint, Project, RoomLayout, Spot,
@@ -104,7 +111,7 @@ pub use state::{
 };
 
 /// The version of every Home document this build writes, and the newest it reads.
-pub const HOME_FORMAT_VERSION: u32 = 13;
+pub const HOME_FORMAT_VERSION: u32 = 14;
 
 /// The `format` of each document.
 pub const SNAPSHOT_FORMAT: &str = "formiga.home.snapshot";
@@ -164,6 +171,9 @@ pub mod limits {
     pub const MAX_RESIDENTS: usize = 12;
     /// Friends lent for a visit. Desktop lends two at most; the room is for that to grow.
     pub const MAX_VISITORS: usize = 4;
+    /// One standing for every pair a full house can hold, and a feeling each way for each.
+    pub const MAX_STANDINGS: usize = MAX_RESIDENTS * (MAX_RESIDENTS - 1) / 2;
+    pub const MAX_FEELINGS: usize = MAX_STANDINGS * 2;
     /// What a household's residents have come to like, across every room.
     pub const MAX_LIKINGS: usize = 48;
     /// Keepsakes one household keeps, and moments in its journal.

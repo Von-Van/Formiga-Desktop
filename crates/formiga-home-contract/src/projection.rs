@@ -7,7 +7,9 @@ use crate::inventory::{
     DisplayItem, DisplaySource, Ink, battle_keepsake_modes, find_modes, souvenir_modes,
 };
 use crate::limits::*;
-use crate::snapshot::{HomeCapability, HomeSnapshot, Household, Neighbour, header};
+use crate::snapshot::{
+    Feeling, HomeCapability, HomeSnapshot, HomeStanding, Household, Neighbour, PairStanding, header,
+};
 use crate::{DisplayId, HomeDocument};
 use formiga_art::{TrinketAtlasRenderer, palette_for};
 use formiga_core as core;
@@ -60,6 +62,19 @@ pub fn likely_visitors(save: &core::SaveFile, keeper: core::CreatureId) -> Vec<c
         .as_slice()
         .iter()
         .filter(|id| !living.contains(id))
+        // Nobody drops in on a house where it is shy of somebody or cross with them just now,
+        // or where somebody feels that way about it, however close it is to the others.
+        .filter(|id| {
+            !save.relationships.iter().any(|bond| {
+                let (a, b) = (bond.a, bond.b);
+                ((a == **id && living.contains(&b)) || (b == **id && living.contains(&a)))
+                    && bond
+                        .wariness
+                        .iter()
+                        .chain(&bond.irritation)
+                        .any(|feeling| *feeling >= core::FEELING_SHOWS)
+            })
+        })
         .filter_map(|id| {
             save.relationships
                 .iter()
@@ -157,6 +172,57 @@ pub fn project_household(
         .filter(|pair| home(pair.a) && home(pair.b))
         .copied()
         .collect();
+    // What each of them feels on its own account, where it shows, and Desktop's word for how
+    // each pair stands: read from the colony's own bonds, which carry more than a trip does.
+    let mut bonds: Vec<&core::CreatureRelationship> = save
+        .relationships
+        .iter()
+        .filter(|bond| home(TravelerId(bond.a)) && home(TravelerId(bond.b)))
+        .collect();
+    bonds.sort_by_key(|bond| (bond.a, bond.b));
+    bonds.dedup_by_key(|bond| (bond.a, bond.b));
+    let mut feelings = Vec::new();
+    let mut standings = Vec::new();
+    for bond in bonds {
+        let (Some(first), Some(second)) = (
+            save.creatures.iter().find(|creature| creature.id == bond.a),
+            save.creatures.iter().find(|creature| creature.id == bond.b),
+        ) else {
+            continue;
+        };
+        if first.id >= second.id {
+            continue;
+        }
+        for (who, about, side) in [(bond.a, bond.b, 0), (bond.b, bond.a, 1)] {
+            let (wariness, irritation) = (
+                formiga_travel::Band::of(bond.wariness[side]),
+                formiga_travel::Band::of(bond.irritation[side]),
+            );
+            if wariness.max(irritation) >= formiga_travel::Band::Medium {
+                feelings.push(Feeling {
+                    who: TravelerId(who),
+                    about: TravelerId(about),
+                    wariness,
+                    irritation,
+                });
+            }
+        }
+        let standing = core::Standing::between(first, second, bond);
+        standings.push(PairStanding {
+            a: TravelerId(bond.a),
+            b: TravelerId(bond.b),
+            standing: standing_word(standing),
+            felt_by: if standing.felt_by_first() {
+                Some(TravelerId(bond.a))
+            } else if standing.felt_by_second() {
+                Some(TravelerId(bond.b))
+            } else {
+                None
+            },
+        });
+    }
+    feelings.truncate(MAX_FEELINGS);
+    standings.truncate(MAX_STANDINGS);
     let village = owners
         .as_slice()
         .iter()
@@ -173,6 +239,13 @@ pub fn project_household(
     let style = save.home.house_style_list(&save.creatures)[slot].into();
 
     let (format, version, min_reader_version) = header();
+    // A household where somebody feels something that shows asks for a Home that reads it; any
+    // other is one every Home can open, as before.
+    let min_reader_version = if feelings.is_empty() {
+        min_reader_version
+    } else {
+        FEELINGS_READER_VERSION
+    };
     let snapshot = HomeSnapshot {
         format,
         version,
@@ -195,6 +268,8 @@ pub fn project_household(
         residents,
         visitors,
         relationships,
+        feelings,
+        standings,
         village,
         inventory: inventory(save),
         days_lived: u32::try_from((created_at_utc - save.created_at_utc).whole_days().max(0))
@@ -271,4 +346,27 @@ fn item_name(name: &str) -> String {
 
 fn whole_seconds(at: OffsetDateTime) -> OffsetDateTime {
     at.replace_nanosecond(0).unwrap_or(at)
+}
+
+/// The oldest Home that reads a household where somebody feels something that shows.
+pub const FEELINGS_READER_VERSION: u32 = 14;
+
+/// Desktop's standing for a pair as the household says it: the pair's, with who feels a
+/// one-sided one said beside it rather than in the word.
+fn standing_word(standing: core::Standing) -> HomeStanding {
+    use core::Standing as S;
+    match standing {
+        S::KeepApart => HomeStanding::KeepApart,
+        S::Rivals => HomeStanding::Rivals,
+        S::ShyOf | S::ShiesAway => HomeStanding::ShyOf,
+        S::CrossWith | S::InAHuff => HomeStanding::CrossWith,
+        S::Squabbles => HomeStanding::Squabbles,
+        S::BestFriends => HomeStanding::BestFriends,
+        S::Mischief => HomeStanding::Mischief,
+        S::OddCouple => HomeStanding::OddCouple,
+        S::Cozy => HomeStanding::Cozy,
+        S::Playmates => HomeStanding::Playmates,
+        S::WarmingUp => HomeStanding::WarmingUp,
+        S::Polite => HomeStanding::Polite,
+    }
 }

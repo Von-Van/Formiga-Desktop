@@ -403,7 +403,9 @@ fn follow_then_greet_updates_the_pair_only_after_the_sequence_completes() {
     world.save.creatures[0].state.action_elapsed = duration;
     world.tick(created + Duration::hours(1), 0.01, &desktop);
     let after = relationship_between(&world.save.relationships, actor, target).unwrap();
-    assert_eq!(after.affinity, before.affinity.saturating_add(2));
+    // How much warmer is the pair's own chemistry to say, and two already as close as their
+    // chemistry makes them gain little; nobody is the cooler for it.
+    assert!((0..=3).contains(&(after.affinity - before.affinity)));
     assert_eq!(after.familiarity, before.familiarity.saturating_add(1));
     assert!(!world.bond_plans.contains_key(&actor));
 }
@@ -441,7 +443,9 @@ fn a_tossed_preferred_companion_prompts_a_concerned_reaction() {
     world.save.creatures[0].state.action_elapsed = duration;
     world.tick(created + Duration::hours(1), 0.01, &desktop);
     let after = relationship_between(&world.save.relationships, actor, target).unwrap();
-    assert_eq!(after.affinity, before.affinity.saturating_add(2));
+    // How much warmer is the pair's own chemistry to say, and two already as close as their
+    // chemistry makes them gain little; nobody is the cooler for it.
+    assert!((0..=3).contains(&(after.affinity - before.affinity)));
     assert_eq!(after.familiarity, before.familiarity.saturating_add(1));
 }
 

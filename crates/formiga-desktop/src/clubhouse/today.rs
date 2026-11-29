@@ -216,6 +216,29 @@ pub(crate) fn observation_text(
                  in their own time."
             ),
         ),
+        Observation::KeepsClearOf {
+            who,
+            of,
+            shy,
+            upsets,
+        } => (
+            if *shy {
+                format!("{} is shy of {} just now.", name(*who), name(*of))
+            } else {
+                format!("{} is cross with {} just now.", name(*who), name(*of))
+            },
+            match (*upsets, *shy) {
+                (0, _) => "It keeps its distance. These things pass.".to_owned(),
+                (count, true) => format!(
+                    "I've seen it startled or put out {}. It comes round in its own time.",
+                    times(u32::from(count))
+                ),
+                (count, false) => format!(
+                    "I've seen it put out {}. A cross mood passes, or they make it up.",
+                    times(u32::from(count))
+                ),
+            },
+        ),
         Observation::RegularVisitor { name, visits } => (
             format!("{name} is a regular!"),
             format!("{visits} visits in the guest book."),
@@ -232,6 +255,7 @@ pub(crate) fn shared_text(kind: SharedMomentKind) -> &'static str {
         SharedMomentKind::Greeting => "said hello",
         SharedMomentKind::Calm => "spent a calm while together",
         SharedMomentKind::Squabble => "had a squabble",
+        SharedMomentKind::Upset => "had a cross moment",
     }
 }
 
@@ -517,6 +541,8 @@ fn moment_kind(moment: &JournalMoment) -> &'static str {
     match moment {
         JournalMoment::Arrival => "new arrival",
         JournalMoment::Friendship(_) => "new friendship",
+        JournalMoment::FellOut(_) => "falling-out",
+        JournalMoment::MadeUp(_) => "made up",
         JournalMoment::Visit(_) => "visitor",
         JournalMoment::Revisit(..) => "visitor, back again",
         JournalMoment::Discovery => "discovery",
@@ -538,7 +564,10 @@ fn moment_kind(moment: &JournalMoment) -> &'static str {
 fn moment_faces<'a>(save: &'a SaveFile, entry: &JournalEntry) -> Vec<&'a Creature> {
     let mut ids = Vec::new();
     ids.extend(entry.creature);
-    if let JournalMoment::Friendship(friend) = entry.moment {
+    if let JournalMoment::Friendship(friend)
+    | JournalMoment::FellOut(friend)
+    | JournalMoment::MadeUp(friend) = entry.moment
+    {
         ids.push(friend);
     }
     ids.iter()

@@ -76,12 +76,20 @@ pub enum Observation {
         b: CreatureId,
         gifts: u16,
     },
-    /// Have their squabbles, more than they play.
+    /// Have their squabbles.
     Squabble {
         a: CreatureId,
         b: CreatureId,
         squabbles: u16,
         games: u16,
+    },
+    /// One keeps clear of the other just now — shy of it, or cross with it — and how often the
+    /// other has been seen to put it out.
+    KeepsClearOf {
+        who: CreatureId,
+        of: CreatureId,
+        shy: bool,
+        upsets: u16,
     },
     /// A visitor the guest book has seen more than once.
     RegularVisitor { name: String, visits: u16 },
@@ -103,6 +111,7 @@ impl Observation {
             | Self::ShareFinds { a, b, .. }
             | Self::Squabble { a, b, .. } => vec![a, b],
             Self::FollowsAround { seeker, sought, .. } => vec![seeker, sought],
+            Self::KeepsClearOf { who, of, .. } => vec![who, of],
             Self::RegularVisitor { .. } => Vec::new(),
         }
     }
@@ -256,10 +265,9 @@ pub fn observe(save: &SaveFile) -> Vec<Observation> {
             games: r.tally.plays,
         });
     }
-    if let Some(r) = standout(&|t| {
-        (t.squabbles >= OBSERVATIONS.squabbles && t.squabbles > t.plays)
-            .then_some(u32::from(t.squabbles))
-    }) {
+    if let Some(r) =
+        standout(&|t| (t.squabbles >= OBSERVATIONS.squabbles).then_some(u32::from(t.squabbles)))
+    {
         found.push(Observation::Squabble {
             a: r.a,
             b: r.b,
@@ -273,6 +281,34 @@ pub fn observe(save: &SaveFile) -> Vec<Observation> {
             b: r.b,
             gifts: r.tally.gifts,
         });
+    }
+    // Whoever keeps clear of somebody the most just now, where one does: the feeling is the
+    // pair's own record, and the evidence is how often the other was seen to put it out.
+    let mut clear: Vec<(u8, Observation)> = save
+        .relationships
+        .iter()
+        .filter(|r| here(r.a) && here(r.b))
+        .flat_map(|r| {
+            let upsets = crate::tally_between(&save.tallies, r.a, r.b)
+                .map_or([0; 2], |pair| pair.tally.upsets);
+            [(r.a, r.b, 0), (r.b, r.a, 1)].map(|(who, of, side)| {
+                let (wary, cross) = (r.wariness[side], r.irritation[side]);
+                (
+                    wary.max(cross),
+                    Observation::KeepsClearOf {
+                        who,
+                        of,
+                        shy: wary >= cross,
+                        upsets: upsets[side],
+                    },
+                )
+            })
+        })
+        .filter(|(strength, _)| *strength >= crate::FEELING_SHOWS)
+        .collect();
+    clear.sort_by_key(|(strength, _)| std::cmp::Reverse(*strength));
+    if clear.len() == 1 || clear.get(1).is_some_and(|second| second.0 < clear[0].0) {
+        found.push(clear.swap_remove(0).1);
     }
     // Regular visitors, by the name they last went by, most visits first.
     let mut visitors: Vec<(String, u16, crate::CreatureOrigin)> = Vec::new();
@@ -447,5 +483,55 @@ mod tests {
         .unwrap();
         pair.tally.shared_rests = 99;
         assert!(observe(&world.save).is_empty());
+    }
+
+    /// One keeping clear of another is noticed while it lasts, from its side alone, with how
+    /// often the other was seen to put it out; a feeling too faint to show says nothing.
+    #[test]
+    fn whoever_keeps_clear_of_somebody_is_noticed_with_how_often_it_was_put_out() {
+        let mut world = colony();
+        let (shy, loud, third) = (
+            world.save.creatures[0].id,
+            world.save.creatures[1].id,
+            world.save.creatures[2].id,
+        );
+        let clear = |world: &World| {
+            observe(&world.save)
+                .into_iter()
+                .find(|o| matches!(o, Observation::KeepsClearOf { .. }))
+        };
+        assert_eq!(clear(&world), None);
+        let side = usize::from(shy > loud);
+        let feel = |world: &mut World, wary: u8, cross: u8| {
+            for relationship in &mut world.save.relationships {
+                if relationship.contains(shy) && relationship.contains(loud) {
+                    relationship.wariness[side] = wary;
+                    relationship.irritation[side] = cross;
+                }
+            }
+        };
+        feel(&mut world, crate::FEELING_SHOWS - 1, 0);
+        assert_eq!(clear(&world), None);
+        feel(&mut world, 120, 30);
+        crate::tally_mut_or_insert(&mut world.save.tallies, shy, loud)
+            .unwrap()
+            .tally
+            .upsets[side] = 7;
+        let seen = clear(&world).unwrap();
+        assert_eq!(
+            seen,
+            Observation::KeepsClearOf {
+                who: shy,
+                of: loud,
+                shy: true,
+                upsets: 7
+            }
+        );
+        assert!(seen.concerns(shy) && seen.concerns(loud) && !seen.concerns(third));
+        feel(&mut world, 30, 120);
+        assert!(matches!(
+            clear(&world),
+            Some(Observation::KeepsClearOf { shy: false, .. })
+        ));
     }
 }

@@ -4,6 +4,7 @@ mod attention;
 mod battle;
 mod behavior;
 mod bubble;
+mod chemistry;
 mod companion;
 mod cursor;
 mod daybook;
@@ -20,6 +21,7 @@ pub mod play;
 mod rng;
 mod seed_share;
 mod souvenirs;
+mod standing;
 mod stature;
 pub mod talk;
 mod temperament;
@@ -42,6 +44,7 @@ pub use battle::{
 };
 pub use behavior::{BehaviorContext, BondContext, ObjectUtility, choose_action};
 pub use bubble::BubbleIcon;
+pub use chemistry::{BEST_FRIENDS, Chemistry};
 pub use companion::*;
 pub use daybook::{DAYS_KEPT, DayBook, DayNote, DayPair, DayRecord, day_notes};
 pub use design::{
@@ -78,6 +81,7 @@ pub use seed_share::{
     encode_creature_seed,
 };
 pub use souvenirs::{Souvenir, SouvenirRecord};
+pub use standing::Standing;
 pub use stature::{
     AVERAGE_SIZE, SET_BACK_DEPTH, SET_BACK_PERCENT, STATURE_MAX, STATURE_MIN, apply_statures,
     set_back_size, size_after_parent, size_for, stature_percent,
@@ -109,4 +113,4 @@ pub use world::{
     wonder_motion, wonder_poses,
 };
 
-pub const SAVE_VERSION: u32 = 35;
+pub const SAVE_VERSION: u32 = 36;
