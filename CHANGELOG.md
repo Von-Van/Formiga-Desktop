@@ -4,8 +4,52 @@ All notable changes are documented here.
 
 ## [Unreleased]
 
+Save version 36 (what each of a pair feels about the other). Every earlier colony opens with
+every bond score it had. Houses are written as household version 14, which adds how each pair
+stands and what one companion feels about another; a household where nobody feels anything that
+shows still asks for household reader 1, so every Formiga Home opens it as before, and one where
+somebody does asks for reader 14, which an older Home says is too new rather than reading it
+wrongly. Trips are still travel version 7 and the Battle contract is unchanged, so Formiga Hill
+and Formiga Battle read exactly what they did.
+
+Measured with `formiga-tools bonds-watch`, five days of eight hours each, on a copy of one
+five-companion colony and four colonies grown from seeds, against a build of 0.69.1. Before, a
+full colony ended with four pairs at the top of every score and the other eleven with nothing
+between them at all, and not one squabble in twenty-five colony-days. After, the same seventy
+pairs ended as 26 best friends, 16 cozy, 6 playmates, 17 warming up and 1 polite, with two pairs
+where one is shy of the other, one where one is cross with the other and one given to squabbles;
+the copied colony had something between at least one pair in 69% of samples taken every twenty
+minutes, across 20 spells of which 18 had ended, with 4 squabbles and 2 makings-up a day, and its
+two pairs that began at the top of every score ended there. How much friction a colony has
+follows its temperaments: two of the four grown colonies, all of one easy-going kind, had none.
+`tick-bench` is unchanged: a full colony on a busy desktop ticks in 8.79 µs against 9.13 µs.
+
 ### Added
 
+- Companions feel things about one another on their own account. Each of a pair can be wary of
+  the other or cross with it without the other feeling the same: a timid companion grows shy of a
+  boisterous one that comes tearing past, a touchy one has had enough of a lively companion's
+  attention, a jealous one holds somebody else's pet against whoever got it, and a prank is a
+  game to a steady friend and a fright to a nervous one.
+- It shows, in poses and bubbles the colony already had. One cross with you answers a hello with
+  a huff and its back turned; one shy of you answers from behind its paws, starts when you walk
+  up, and takes itself off — in behind its closest friend where it has one. Two who have had
+  words grumble with their backs to each other, and rivals take up a contest more readily than
+  anyone.
+- They make it up. One of two with something between them goes over with a hello, or brings its
+  next find, and the other lets it or does not; in the village a warm welcome does the same. A
+  cross mood left alone passes in a couple of days, and wariness eases with time and with
+  kindness.
+- The journal notes a falling-out and a making-up, the Today page can notice whoever keeps clear
+  of somebody just now and how often the other was seen to put it out, and each pair's tally
+  counts those moments, one count each way.
+- A house opened in Formiga Home is told how its people get on: Desktop's word for each pair
+  (`standings`: best friends, rivals, shy of, …) and what one feels about another where it shows
+  (`feelings`), in household version 14. Nobody who is shy of or cross with somebody in a house,
+  or whom somebody there feels that way about, is lent to it as a visiting friend.
+- `formiga-tools feelings-sheet` draws every way a feeling shows, with a colony's own companions
+  given `--colony`, and `formiga-tools bonds-watch` lives colonies for some days and writes down
+  how every pair stands.
 - A magic fruit can be held out to a companion from its right-click menu, beside the snack and
   the toy. It is the companion's to take or leave; taken, it is eaten as the star fruit a
   companion finds for itself is, and the spell that follows is whichever its temperament leans
@@ -15,6 +59,25 @@ All notable changes are documented here.
 
 ### Changed
 
+- How two companions take to each other is now their own (`chemistry.rs`): read from the two
+  temperaments and a quirk of the pair's, never saved. It sets how readily warm moments draw them
+  closer, how close they grow however long they spend together, and how readily each gets cross
+  with or wary of the other, so a colony no longer ends with every pair that meets at the top of
+  every score. Two who are already best friends stay so while they keep it up.
+- A companion no longer thinks only of its single closest friend. It has one other in mind for a
+  minute or two at a time, its closest friend most often and anyone else now and then, so the
+  rest of the colony gets to know each other too.
+- Squabbles can happen. They used to need a pair to be keeping its distance already, which
+  nothing could bring about; now a game between two touchy companions ends in one now and then,
+  and a pair with something between them may have words over nothing.
+- What two keep between them fades: crossness, wariness and the distance a pair keeps ease a
+  little every minute out and about, and a closeness nothing has kept up for half an hour settles
+  slowly toward what the two are to each other without trying. Familiarity never fades.
+- The notebook's word for a pair says what is between them first — keep apart, rivals, shy of,
+  cross with, squabbles — and then how close they are: best friends, cozy, playmates, warming up,
+  polite. A one-sided feeling is worded from the side that has it, and the Colony page names that
+  one first. "Playmates" is no longer the word for every pair that has played two dozen games.
+- Taking somebody's toy no longer costs the pair any affinity; only a touchy companion minds it.
 - The Journal opens at a list of what it holds instead of one long page: day by day, milestones,
   kept moments, the guest book, the scrapbook, souvenirs, cups and wonders, each with how much is
   in it and each opening a page of its own, with the page's corner or Escape leading back. A
@@ -32,6 +95,7 @@ All notable changes are documented here.
   a longer name no longer widens its menu and pushes the choices beside and below it about, and
   "Candy colours" no longer wraps onto several lines and runs into "Marking" where the page is
   wide enough for three choices to a row. Sliders and the companion picker fill the same width.
+
 
 ## [0.69.1] - 2026-11-27
 

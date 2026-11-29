@@ -1444,16 +1444,26 @@ fn the_colony_view_lists_every_pair_once_by_how_they_get_along() {
             .map(|pair| pair.standing)
             .unwrap()
     };
-    assert_eq!(standing(b, c), Standing::Distant);
-    assert_eq!(standing(a, b), Standing::Close);
-    assert_eq!(standing(a, d), Standing::Close);
-    assert_eq!(standing(a, c), Standing::Playmates);
-    assert_eq!(standing(c, d), Standing::Acquainting);
+    assert_eq!(standing(b, c), Heading::Distant);
+    // One shy of the other, or cross with it, is listed next: it is the thing to notice.
+    let mut uneasy = record(a, b, 200, 180, 90, 0);
+    uneasy.wariness = [0, 80];
+    assert_eq!(Heading::of(&uneasy), Heading::Uneasy);
+    uneasy.wariness = [0, 0];
+    uneasy.irritation = [45, 0];
+    assert_eq!(Heading::of(&uneasy), Heading::Uneasy);
+    uneasy.irritation = [200, 200];
+    assert_eq!(Heading::of(&uneasy), Heading::Distant);
+    assert!(Heading::Distant < Heading::Uneasy && Heading::Uneasy < Heading::Close);
+    assert_eq!(standing(a, b), Heading::Close);
+    assert_eq!(standing(a, d), Heading::Close);
+    assert_eq!(standing(a, c), Heading::Playmates);
+    assert_eq!(standing(c, d), Heading::Acquainting);
     // Grouped in order, and closest first within a group.
     assert!(pairs.windows(2).all(|w| w[0].standing <= w[1].standing));
     let close: Vec<_> = pairs
         .iter()
-        .filter(|pair| pair.standing == Standing::Close)
+        .filter(|pair| pair.standing == Heading::Close)
         .collect();
     // Pairs are named in colony order, and the closest of the two close pairs comes first.
     assert_eq!((close[0].a, close[0].b), (a, b));
@@ -3872,6 +3882,7 @@ fn aged_fixture(day: i64) -> SaveFile {
             familiarity: 160,
             playfulness: 40,
             avoidance: 0,
+            ..CreatureRelationship::default()
         }),
     }
     if let Some(pair) = tally_mut_or_insert(&mut save.tallies, a, b) {

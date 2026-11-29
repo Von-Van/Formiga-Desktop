@@ -113,6 +113,7 @@ fn shared_line(
         SharedMomentKind::Greeting => (format!("Said hello to {friend}"), tally.greetings),
         SharedMomentKind::Calm => (format!("Spent a quiet while with {friend}"), 0),
         SharedMomentKind::Squabble => (format!("Had a squabble with {friend}"), tally.squabbles),
+        SharedMomentKind::Upset => (format!("Had a cross moment with {friend}"), 0),
     };
     if count >= 2 {
         format!(
@@ -136,6 +137,12 @@ fn moment_line(
     Some(match &entry.moment {
         JournalMoment::Friendship(friend) => {
             format!("Grew close to {} {when}.", name_of(save, *friend)?)
+        }
+        JournalMoment::FellOut(other) => {
+            format!("Fell out with {} {when}.", name_of(save, *other)?)
+        }
+        JournalMoment::MadeUp(other) => {
+            format!("Made it up with {} {when}.", name_of(save, *other)?)
         }
         JournalMoment::Discovery => match find_of(save, entry) {
             Some(find) => format!("Found {find} {when}, a first for the colony."),
@@ -186,17 +193,27 @@ fn lately(
         .iter()
         .rev()
         .filter(|entry| {
-            entry.creature == Some(creature) || entry.moment == JournalMoment::Friendship(creature)
+            entry.creature == Some(creature)
+                || matches!(
+                    entry.moment,
+                    JournalMoment::Friendship(other)
+                    | JournalMoment::FellOut(other)
+                    | JournalMoment::MadeUp(other) if other == creature
+                )
         })
         .find_map(|entry| {
             let mut entry = entry.clone();
             // A friendship is written from the side of whoever grew close first; on the other's
-            // page it is the same moment, said of the other.
-            if let (JournalMoment::Friendship(friend), Some(other)) =
-                (&entry.moment, entry.creature)
-                && *friend == creature
+            // page it is the same moment, said of the other. So is a falling-out, and a making-up.
+            if let Some(other) = entry.creature
+                && other != creature
             {
-                entry.moment = JournalMoment::Friendship(other);
+                entry.moment = match entry.moment {
+                    JournalMoment::Friendship(_) => JournalMoment::Friendship(other),
+                    JournalMoment::FellOut(_) => JournalMoment::FellOut(other),
+                    JournalMoment::MadeUp(_) => JournalMoment::MadeUp(other),
+                    moment => moment,
+                };
                 entry.creature = Some(creature);
             }
             Some((entry.at, moment_line(save, &entry, now, offset)?))
@@ -254,34 +271,24 @@ fn noticed(
     noticed
 }
 
-/// The one word for how two get along: "cozy", "playmates", "squabbles".
+/// Whether a word says what only one of the two feels, as `friend_word` gives it for the first
+/// of them: "shy of", "cross with".
+pub(crate) fn one_sided_word(word: &str) -> bool {
+    matches!(word, "shy of" | "cross with")
+}
+
+/// The word for how two get along, said from the first one's side: "best friends", "playmates",
+/// "rivals", "shy of". It is `formiga_core::Standing`'s word, the same standing a companion app
+/// is told: what is between them now first — two keeping apart, rivals, then what the first
+/// feels on its own account ("shy of", "cross with") and what the second does ("shies away",
+/// "in a huff") — and after that how close they have grown and how much they play, with their
+/// temperaments giving a pair of troublemakers or an unlikely pair a word of their own.
 pub(crate) fn friend_word(
     a: &Creature,
     b: &Creature,
     relationship: &formiga_core::CreatureRelationship,
 ) -> &'static str {
-    use formiga_core::TemperamentKind as Kind;
-    if relationship.avoidance >= 160 {
-        return "keep apart";
-    }
-    if relationship.playfulness >= 72 {
-        return "playmates";
-    }
-    let (a, b) = (a.temperament(), b.temperament());
-    let feisty = |t: &formiga_core::Temperament| t.axes.feistiness >= 0.65;
-    if feisty(&a) && feisty(&b) {
-        "squabbles"
-    } else if a.kind == Kind::Troublemaker && b.kind == Kind::Troublemaker {
-        "mischief"
-    } else if (a.kind == Kind::Grump || b.kind == Kind::Grump) && feisty(&a) != feisty(&b) {
-        "odd couple"
-    } else if relationship.affinity >= 112 {
-        "cozy"
-    } else if relationship.affinity >= 48 {
-        "warming up"
-    } else {
-        "polite"
-    }
+    formiga_core::Standing::between(a, b, relationship).word()
 }
 
 /// Who a companion has spent time with, closest first, those keeping apart last, at most four.
@@ -410,6 +417,73 @@ mod tests {
             "on Thursday"
         );
         assert_eq!(when(datetime!(2026-08-30 23:00 UTC), now, utc), "on 30 Aug");
+    }
+
+    /// The word for a pair says what is between them now before how close they are, says a
+    /// one-sided feeling from the side that has it, and no longer calls every pair that has
+    /// played a few games playmates.
+    #[test]
+    fn a_pairs_word_puts_what_is_between_them_first_and_says_it_from_the_right_side() {
+        let desktop = formiga_core::DesktopSnapshot::default();
+        let now = datetime!(2026-09-14 18:00 UTC);
+        let world = formiga_core::World::new([7; 32], now, &desktop);
+        let mut a = world.save.creatures[0].clone();
+        let mut b = a.clone();
+        a.temperament = None;
+        b.temperament = None;
+        b.id = a.id + 1;
+        let pair = |change: &dyn Fn(&mut formiga_core::CreatureRelationship)| {
+            let mut relationship = formiga_core::CreatureRelationship::new(a.id, b.id).unwrap();
+            change(&mut relationship);
+            (
+                friend_word(&a, &b, &relationship),
+                friend_word(&b, &a, &relationship),
+            )
+        };
+        assert_eq!(pair(&|_| {}), ("polite", "polite"));
+        assert_eq!(pair(&|r| r.affinity = 60), ("warming up", "warming up"));
+        assert_eq!(pair(&|r| r.affinity = 150), ("cozy", "cozy"));
+        assert_eq!(
+            pair(&|r| (r.affinity, r.playfulness) = (255, 255)),
+            ("best friends", "best friends")
+        );
+        // Closer than they are playful: cozy. More playful than close: playmates.
+        assert_eq!(
+            pair(&|r| (r.affinity, r.playfulness) = (150, 100)),
+            ("cozy", "cozy")
+        );
+        assert_eq!(
+            pair(&|r| (r.affinity, r.playfulness) = (80, 120)),
+            ("playmates", "playmates")
+        );
+        // What only the first feels is said one way on its page and another on the other's.
+        assert_eq!(
+            pair(&|r| (r.affinity, r.wariness) = (255, [90, 0])),
+            ("shy of", "shies away")
+        );
+        assert_eq!(
+            pair(&|r| (r.playfulness, r.irritation) = (30, [0, 90])),
+            ("in a huff", "cross with")
+        );
+        assert!(one_sided_word("shy of") && one_sided_word("cross with"));
+        assert!(!one_sided_word("shies away") && !one_sided_word("rivals"));
+        // Cross both ways and still playing: rivals. A little between them: squabbles.
+        assert_eq!(
+            pair(&|r| (r.playfulness, r.irritation) = (120, [90, 40])),
+            ("rivals", "rivals")
+        );
+        assert_eq!(
+            pair(&|r| r.irritation = [45, 0]),
+            ("squabbles", "squabbles")
+        );
+        assert_eq!(
+            pair(&|r| (r.affinity, r.avoidance) = (255, 170)),
+            ("keep apart", "keep apart")
+        );
+        assert_eq!(
+            pair(&|r| (r.wariness, r.irritation) = ([200, 0], [0, 200])),
+            ("keep apart", "keep apart")
+        );
     }
 
     #[test]

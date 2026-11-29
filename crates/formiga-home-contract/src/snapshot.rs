@@ -9,7 +9,7 @@ use crate::limits::*;
 use crate::{DisplayId, HOME_FORMAT_VERSION, SNAPSHOT_FORMAT};
 use formiga_core as core;
 use formiga_travel::{
-    Document as _, Presentation, SessionId, TravelRelationship, TravelRole, TravelSnapshot,
+    Band, Document as _, Presentation, SessionId, TravelRelationship, TravelRole, TravelSnapshot,
     Traveler, TravelerId, is_sanitized,
 };
 use serde::{Deserialize, Serialize};
@@ -103,6 +103,77 @@ pub struct Neighbour {
     pub slot: u8,
 }
 
+/// What one companion in the house feels about another on its own account, since version 14.
+/// One-sided: a timid companion can be shy of a boisterous one that has no idea, and one can be
+/// cross with another that feels nothing of the kind. Only a feeling that shows is listed, so
+/// one of the two bands is at least [`Band::Medium`]; `High` is a strong one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Feeling {
+    /// Who feels it.
+    pub who: TravelerId,
+    /// Whom it is about.
+    pub about: TravelerId,
+    /// How wary `who` is of `about`: it starts when `about` comes close, keeps its distance, and
+    /// answers a hello from behind its paws.
+    pub wariness: Band,
+    /// How cross `who` is with `about`: it answers a hello with a huff and its back turned.
+    pub irritation: Band,
+}
+
+/// How a pair stands, in Desktop's own word for it: what its notebook writes for the two.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HomeStanding {
+    /// The two keep their distance from each other.
+    KeepApart,
+    /// A playful pair cross with each other both ways, who never pass up a contest.
+    Rivals,
+    /// One is shy of the other: [`PairStanding::felt_by`] says which.
+    ShyOf,
+    /// One is cross with the other: [`PairStanding::felt_by`] says which.
+    CrossWith,
+    /// Something between them, not enough to show on either: given to squabbling.
+    Squabbles,
+    BestFriends,
+    /// Two troublemakers who play together.
+    Mischief,
+    /// A grump and somebody of the other temper who have warmed to each other anyway.
+    OddCouple,
+    Cozy,
+    Playmates,
+    WarmingUp,
+    Polite,
+    /// A standing a newer Desktop writes that this build does not know.
+    #[serde(other)]
+    Unknown,
+}
+
+impl HomeStanding {
+    /// Whether there is something between the two just now, as far as this build knows.
+    pub const fn uneasy(self) -> bool {
+        matches!(
+            self,
+            Self::KeepApart | Self::Rivals | Self::ShyOf | Self::CrossWith | Self::Squabbles
+        )
+    }
+
+    /// Whether it is what only one of the two feels.
+    pub const fn one_sided(self) -> bool {
+        matches!(self, Self::ShyOf | Self::CrossWith)
+    }
+}
+
+/// How one pair in the house stands, since version 14. The pair is written lower id first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PairStanding {
+    pub a: TravelerId,
+    pub b: TravelerId,
+    pub standing: HomeStanding,
+    /// For a one-sided standing, which of the two feels it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub felt_by: Option<TravelerId>,
+}
+
 /// One household as it is opened in Home.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HomeSnapshot {
@@ -134,6 +205,15 @@ pub struct HomeSnapshot {
     /// How everyone in the house gets on, residents and visitors alike.
     #[serde(default)]
     pub relationships: Vec<TravelRelationship>,
+    /// What anyone in the house feels about another on its own account, since version 14: every
+    /// such feeling that shows, and no others. A household that has any asks for a reader of
+    /// version 14, since one that read only `relationships` would take a pair for friends when
+    /// one of them cannot stand the other.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feelings: Vec<Feeling>,
+    /// How each pair in the house stands, in Desktop's own word for it, since version 14.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub standings: Vec<PairStanding>,
     /// Every house in the village, in the order they stand, this one included.
     #[serde(default)]
     pub village: Vec<Neighbour>,
@@ -158,6 +238,25 @@ impl HomeSnapshot {
 
     pub fn visitor(&self, id: TravelerId) -> Option<&Traveler> {
         self.visitors.iter().find(|visitor| visitor.id == id)
+    }
+
+    /// What `who` feels about `about` on its own account, where it shows.
+    pub fn feeling(&self, who: TravelerId, about: TravelerId) -> Option<&Feeling> {
+        self.feelings
+            .iter()
+            .find(|feeling| feeling.who == who && feeling.about == about)
+    }
+
+    /// How two in the house stand, whichever way round they are named.
+    pub fn standing(&self, one: TravelerId, other: TravelerId) -> Option<&PairStanding> {
+        let (a, b) = if one <= other {
+            (one, other)
+        } else {
+            (other, one)
+        };
+        self.standings
+            .iter()
+            .find(|pair| pair.a == a && pair.b == b)
     }
 
     pub fn item(&self, id: &DisplayId) -> Option<&DisplayItem> {
@@ -242,6 +341,46 @@ impl HomeDocument for HomeSnapshot {
         self.as_travel().validate().map_err(|error| {
             HomeError::invalid(format!("a resident does not check out: {error}"))
         })?;
+        let home = |id: TravelerId| self.resident(id).is_some() || self.visitor(id).is_some();
+        if self.feelings.len() > MAX_FEELINGS || self.standings.len() > MAX_STANDINGS {
+            return Err(invalid("too many feelings or standings"));
+        }
+        let mut felt = BTreeSet::new();
+        for feeling in &self.feelings {
+            let shows = feeling.wariness.max(feeling.irritation) >= Band::Medium;
+            if feeling.who == feeling.about
+                || !home(feeling.who)
+                || !home(feeling.about)
+                || !shows
+                || !felt.insert((feeling.who, feeling.about))
+            {
+                return Err(invalid(
+                    "a feeling is not one that shows between two in the house, listed once",
+                ));
+            }
+        }
+        if !self.feelings.is_empty() && self.min_reader_version < 14 {
+            return Err(invalid(
+                "a household with feelings asks for a reader that knows them",
+            ));
+        }
+        let mut stood = BTreeSet::new();
+        for pair in &self.standings {
+            let named = match pair.felt_by {
+                Some(who) => pair.standing.one_sided() && (who == pair.a || who == pair.b),
+                None => !pair.standing.one_sided(),
+            };
+            if pair.a >= pair.b
+                || !home(pair.a)
+                || !home(pair.b)
+                || !named
+                || !stood.insert((pair.a, pair.b))
+            {
+                return Err(invalid(
+                    "a standing is not of two in the house, listed once, lower id first",
+                ));
+            }
+        }
         let keeper = &self.residents[0];
         if keeper.id != self.household.keeper || keeper.role != TravelRole::Adult {
             return Err(invalid(

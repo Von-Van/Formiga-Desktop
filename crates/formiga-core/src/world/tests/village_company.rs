@@ -593,3 +593,56 @@ fn a_stroll_does_not_put_a_residents_turn_off() {
         );
     }
 }
+
+/// Two at home with something between them make it up with a welcome, are then left alone
+/// for a few minutes however warm the next welcome is, and can make it up again once that wait
+/// is over: the wait counts down in the village as it does on the desktop.
+#[test]
+fn two_at_home_make_it_up_wait_and_can_make_it_up_again() {
+    let desktop = desktop();
+    let (mut world, now) = village(3, 1.0, &desktop);
+    let (caller, host) = (world.save.creatures[0].id, world.save.creatures[2].id);
+    let fall_out = |world: &mut World| {
+        let bond = relationship_mut_or_insert(&mut world.save.relationships, caller, host).unwrap();
+        bond.irritation = [100, 100];
+    };
+    // Calls over and over for `seconds`, with something between the two each time, and says how
+    // often they made it up.
+    let visit = |world: &mut World, seconds: f32| {
+        let mut made_up = 0;
+        for _ in 0..(seconds / 0.05) as u32 {
+            if !world.village_life.contains_key(&caller) && !world.village_life.contains_key(&host)
+            {
+                fall_out(world);
+                call_on(world, caller, host, Purpose::Hello);
+            }
+            step(world, now, &desktop);
+            hold_turns(world);
+            made_up += world
+                .drain_events()
+                .filter(|event| {
+                    matches!(
+                        event,
+                        WorldEvent::BondInteraction {
+                            experience: RelationshipExperience::MadeUp,
+                            ..
+                        }
+                    )
+                })
+                .count();
+            if made_up > 0 && seconds > 300.0 {
+                break;
+            }
+        }
+        made_up
+    };
+    assert!(!world.feelings.mending(caller, host));
+    assert_eq!(visit(&mut world, 900.0), 1, "a warm welcome mends it");
+    assert!(world.feelings.mending(caller, host));
+    // The shortest a pair is left alone is four minutes: nothing mends in the first three and a
+    // half, however often the one goes over and however warmly it is welcomed.
+    assert_eq!(visit(&mut world, 210.0), 0, "too soon to try again");
+    assert!(world.feelings.mending(caller, host));
+    // The longest is ten: the wait runs out at home as anywhere, and then they can.
+    assert_eq!(visit(&mut world, 900.0), 1, "and it mends again");
+}

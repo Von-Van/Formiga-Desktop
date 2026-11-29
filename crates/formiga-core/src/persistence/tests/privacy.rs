@@ -5,7 +5,7 @@ use super::*;
 /// Every field name a version-17 colony file is allowed to use, gathered from a colony that
 /// has one of everything. The list is long on purpose: an observation that reached the save
 /// would have to bring a name with it, and this is what notices.
-const SAVED_FIELDS: [&str; 341] = [
+const SAVED_FIELDS: [&str; 344] = [
     "Battle",
     "Decoration",
     "Friendship",
@@ -168,6 +168,7 @@ const SAVED_FIELDS: [&str; 341] = [
     "house_styles",
     "id",
     "impulsiveness",
+    "irritation",
     "journal",
     "journal_seen_until",
     "keeper",
@@ -326,6 +327,7 @@ const SAVED_FIELDS: [&str; 341] = [
     "unlocked",
     "unlocks",
     "until_utc",
+    "upsets",
     "variant",
     "velocity",
     "vertical_offset",
@@ -334,6 +336,7 @@ const SAVED_FIELDS: [&str; 341] = [
     "visited_at_utc",
     "visitors",
     "visits",
+    "wariness",
     "width",
     "window_climbs",
     "window_key",

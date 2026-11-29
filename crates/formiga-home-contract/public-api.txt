@@ -1,5 +1,6 @@
 pub mod formiga_home_contract
 pub use formiga_home_contract::AckRefusal
+pub use formiga_home_contract::Band
 pub use formiga_home_contract::SessionId
 pub use formiga_home_contract::TravelerId
 pub use formiga_home_contract::sha256_hex
@@ -17,6 +18,7 @@ pub const formiga_home_contract::limits::MAX_CAPABILITIES: usize
 pub const formiga_home_contract::limits::MAX_DISPLAY_MODES: usize
 pub const formiga_home_contract::limits::MAX_DOORS: usize
 pub const formiga_home_contract::limits::MAX_EFFECTS: usize
+pub const formiga_home_contract::limits::MAX_FEELINGS: usize
 pub const formiga_home_contract::limits::MAX_HOUSEHOLDS: usize
 pub const formiga_home_contract::limits::MAX_ID_CHARS: usize
 pub const formiga_home_contract::limits::MAX_INDOORS_BYTES: u64
@@ -40,6 +42,7 @@ pub const formiga_home_contract::limits::MAX_ROOMS: usize
 pub const formiga_home_contract::limits::MAX_ROOM_TILES: u8
 pub const formiga_home_contract::limits::MAX_SNAPSHOT_BYTES: u64
 pub const formiga_home_contract::limits::MAX_STAGES: usize
+pub const formiga_home_contract::limits::MAX_STANDINGS: usize
 pub const formiga_home_contract::limits::MAX_STATE_BYTES: u64
 pub const formiga_home_contract::limits::MAX_TALLIES: usize
 pub const formiga_home_contract::limits::MAX_TOGETHER: u8
@@ -297,6 +300,45 @@ impl core::marker::Unpin for formiga_home_contract::HomeMoment
 impl core::marker::UnsafeUnpin for formiga_home_contract::HomeMoment
 impl core::panic::unwind_safe::RefUnwindSafe for formiga_home_contract::HomeMoment
 impl core::panic::unwind_safe::UnwindSafe for formiga_home_contract::HomeMoment
+pub enum formiga_home_contract::HomeStanding
+pub formiga_home_contract::HomeStanding::BestFriends
+pub formiga_home_contract::HomeStanding::Cozy
+pub formiga_home_contract::HomeStanding::CrossWith
+pub formiga_home_contract::HomeStanding::KeepApart
+pub formiga_home_contract::HomeStanding::Mischief
+pub formiga_home_contract::HomeStanding::OddCouple
+pub formiga_home_contract::HomeStanding::Playmates
+pub formiga_home_contract::HomeStanding::Polite
+pub formiga_home_contract::HomeStanding::Rivals
+pub formiga_home_contract::HomeStanding::ShyOf
+pub formiga_home_contract::HomeStanding::Squabbles
+pub formiga_home_contract::HomeStanding::Unknown
+pub formiga_home_contract::HomeStanding::WarmingUp
+impl formiga_home_contract::HomeStanding
+pub const fn formiga_home_contract::HomeStanding::one_sided(self) -> bool
+pub const fn formiga_home_contract::HomeStanding::uneasy(self) -> bool
+impl core::clone::Clone for formiga_home_contract::HomeStanding
+pub fn formiga_home_contract::HomeStanding::clone(&self) -> Self
+impl core::cmp::Eq for formiga_home_contract::HomeStanding
+impl core::cmp::PartialEq for formiga_home_contract::HomeStanding
+pub fn formiga_home_contract::HomeStanding::eq(&self, &Self) -> bool
+impl core::fmt::Debug for formiga_home_contract::HomeStanding
+pub fn formiga_home_contract::HomeStanding::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for formiga_home_contract::HomeStanding
+pub fn formiga_home_contract::HomeStanding::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for formiga_home_contract::HomeStanding
+impl core::marker::StructuralPartialEq for formiga_home_contract::HomeStanding
+impl serde_core::ser::Serialize for formiga_home_contract::HomeStanding
+pub fn formiga_home_contract::HomeStanding::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for formiga_home_contract::HomeStanding
+pub fn formiga_home_contract::HomeStanding::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for formiga_home_contract::HomeStanding
+impl core::marker::Send for formiga_home_contract::HomeStanding
+impl core::marker::Sync for formiga_home_contract::HomeStanding
+impl core::marker::Unpin for formiga_home_contract::HomeStanding
+impl core::marker::UnsafeUnpin for formiga_home_contract::HomeStanding
+impl core::panic::unwind_safe::RefUnwindSafe for formiga_home_contract::HomeStanding
+impl core::panic::unwind_safe::UnwindSafe for formiga_home_contract::HomeStanding
 pub enum formiga_home_contract::HouseStyle
 pub formiga_home_contract::HouseStyle::LeafHouse
 pub formiga_home_contract::HouseStyle::Mushroom
@@ -693,6 +735,31 @@ impl core::marker::Unpin for formiga_home_contract::Door
 impl core::marker::UnsafeUnpin for formiga_home_contract::Door
 impl core::panic::unwind_safe::RefUnwindSafe for formiga_home_contract::Door
 impl core::panic::unwind_safe::UnwindSafe for formiga_home_contract::Door
+pub struct formiga_home_contract::Feeling
+pub formiga_home_contract::Feeling::about: formiga_travel::ids::TravelerId
+pub formiga_home_contract::Feeling::irritation: formiga_travel::snapshot::Band
+pub formiga_home_contract::Feeling::wariness: formiga_travel::snapshot::Band
+pub formiga_home_contract::Feeling::who: formiga_travel::ids::TravelerId
+impl core::clone::Clone for formiga_home_contract::Feeling
+pub fn formiga_home_contract::Feeling::clone(&self) -> Self
+impl core::cmp::Eq for formiga_home_contract::Feeling
+impl core::cmp::PartialEq for formiga_home_contract::Feeling
+pub fn formiga_home_contract::Feeling::eq(&self, &Self) -> bool
+impl core::fmt::Debug for formiga_home_contract::Feeling
+pub fn formiga_home_contract::Feeling::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for formiga_home_contract::Feeling
+impl core::marker::StructuralPartialEq for formiga_home_contract::Feeling
+impl serde_core::ser::Serialize for formiga_home_contract::Feeling
+pub fn formiga_home_contract::Feeling::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for formiga_home_contract::Feeling
+pub fn formiga_home_contract::Feeling::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for formiga_home_contract::Feeling
+impl core::marker::Send for formiga_home_contract::Feeling
+impl core::marker::Sync for formiga_home_contract::Feeling
+impl core::marker::Unpin for formiga_home_contract::Feeling
+impl core::marker::UnsafeUnpin for formiga_home_contract::Feeling
+impl core::panic::unwind_safe::RefUnwindSafe for formiga_home_contract::Feeling
+impl core::panic::unwind_safe::UnwindSafe for formiga_home_contract::Feeling
 pub struct formiga_home_contract::HomeAck
 pub formiga_home_contract::HomeAck::accepted: bool
 pub formiga_home_contract::HomeAck::format: alloc::string::String
@@ -879,6 +946,7 @@ pub formiga_home_contract::HomeSnapshot::colony_key: alloc::string::String
 pub formiga_home_contract::HomeSnapshot::created_at_utc: time::offset_date_time::OffsetDateTime
 pub formiga_home_contract::HomeSnapshot::days_lived: u32
 pub formiga_home_contract::HomeSnapshot::desktop_version: alloc::string::String
+pub formiga_home_contract::HomeSnapshot::feelings: alloc::vec::Vec<formiga_home_contract::Feeling>
 pub formiga_home_contract::HomeSnapshot::format: alloc::string::String
 pub formiga_home_contract::HomeSnapshot::household: formiga_home_contract::Household
 pub formiga_home_contract::HomeSnapshot::inventory: alloc::vec::Vec<formiga_home_contract::DisplayItem>
@@ -887,6 +955,7 @@ pub formiga_home_contract::HomeSnapshot::presentation: formiga_travel::snapshot:
 pub formiga_home_contract::HomeSnapshot::relationships: alloc::vec::Vec<formiga_travel::snapshot::TravelRelationship>
 pub formiga_home_contract::HomeSnapshot::residents: alloc::vec::Vec<formiga_travel::snapshot::Traveler>
 pub formiga_home_contract::HomeSnapshot::session_id: formiga_expansion_rulebook::ids::SessionId
+pub formiga_home_contract::HomeSnapshot::standings: alloc::vec::Vec<formiga_home_contract::PairStanding>
 pub formiga_home_contract::HomeSnapshot::travel_min_reader_version: u32
 pub formiga_home_contract::HomeSnapshot::travel_version: u32
 pub formiga_home_contract::HomeSnapshot::version: u32
@@ -894,11 +963,13 @@ pub formiga_home_contract::HomeSnapshot::village: alloc::vec::Vec<formiga_home_c
 pub formiga_home_contract::HomeSnapshot::visitors: alloc::vec::Vec<formiga_travel::snapshot::Traveler>
 impl formiga_home_contract::HomeSnapshot
 pub fn formiga_home_contract::HomeSnapshot::as_travel(&self) -> formiga_travel::snapshot::TravelSnapshot
+pub fn formiga_home_contract::HomeSnapshot::feeling(&self, formiga_travel::ids::TravelerId, formiga_travel::ids::TravelerId) -> core::option::Option<&formiga_home_contract::Feeling>
 pub fn formiga_home_contract::HomeSnapshot::item(&self, &formiga_home_contract::DisplayId) -> core::option::Option<&formiga_home_contract::DisplayItem>
 pub fn formiga_home_contract::HomeSnapshot::neighbour(&self, formiga_travel::ids::TravelerId) -> core::option::Option<&formiga_home_contract::Neighbour>
 pub fn formiga_home_contract::HomeSnapshot::offers(&self, formiga_home_contract::HomeCapability) -> bool
 pub fn formiga_home_contract::HomeSnapshot::resident(&self, formiga_travel::ids::TravelerId) -> core::option::Option<&formiga_travel::snapshot::Traveler>
 pub fn formiga_home_contract::HomeSnapshot::residents_readable(&self) -> bool
+pub fn formiga_home_contract::HomeSnapshot::standing(&self, formiga_travel::ids::TravelerId, formiga_travel::ids::TravelerId) -> core::option::Option<&formiga_home_contract::PairStanding>
 pub fn formiga_home_contract::HomeSnapshot::visitor(&self, formiga_travel::ids::TravelerId) -> core::option::Option<&formiga_travel::snapshot::Traveler>
 impl core::clone::Clone for formiga_home_contract::HomeSnapshot
 pub fn formiga_home_contract::HomeSnapshot::clone(&self) -> Self
@@ -1145,6 +1216,31 @@ impl core::marker::Unpin for formiga_home_contract::Neighbour
 impl core::marker::UnsafeUnpin for formiga_home_contract::Neighbour
 impl core::panic::unwind_safe::RefUnwindSafe for formiga_home_contract::Neighbour
 impl core::panic::unwind_safe::UnwindSafe for formiga_home_contract::Neighbour
+pub struct formiga_home_contract::PairStanding
+pub formiga_home_contract::PairStanding::a: formiga_travel::ids::TravelerId
+pub formiga_home_contract::PairStanding::b: formiga_travel::ids::TravelerId
+pub formiga_home_contract::PairStanding::felt_by: core::option::Option<formiga_travel::ids::TravelerId>
+pub formiga_home_contract::PairStanding::standing: formiga_home_contract::HomeStanding
+impl core::clone::Clone for formiga_home_contract::PairStanding
+pub fn formiga_home_contract::PairStanding::clone(&self) -> Self
+impl core::cmp::Eq for formiga_home_contract::PairStanding
+impl core::cmp::PartialEq for formiga_home_contract::PairStanding
+pub fn formiga_home_contract::PairStanding::eq(&self, &Self) -> bool
+impl core::fmt::Debug for formiga_home_contract::PairStanding
+pub fn formiga_home_contract::PairStanding::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for formiga_home_contract::PairStanding
+impl core::marker::StructuralPartialEq for formiga_home_contract::PairStanding
+impl serde_core::ser::Serialize for formiga_home_contract::PairStanding
+pub fn formiga_home_contract::PairStanding::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for formiga_home_contract::PairStanding
+pub fn formiga_home_contract::PairStanding::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for formiga_home_contract::PairStanding
+impl core::marker::Send for formiga_home_contract::PairStanding
+impl core::marker::Sync for formiga_home_contract::PairStanding
+impl core::marker::Unpin for formiga_home_contract::PairStanding
+impl core::marker::UnsafeUnpin for formiga_home_contract::PairStanding
+impl core::panic::unwind_safe::RefUnwindSafe for formiga_home_contract::PairStanding
+impl core::panic::unwind_safe::UnwindSafe for formiga_home_contract::PairStanding
 pub struct formiga_home_contract::PlacedDisplay
 pub formiga_home_contract::PlacedDisplay::item: formiga_home_contract::DisplayId
 pub formiga_home_contract::PlacedDisplay::spot: formiga_home_contract::Spot
@@ -1344,6 +1440,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for formiga_home_contract::Tally
 impl core::panic::unwind_safe::UnwindSafe for formiga_home_contract::Tally
 pub const formiga_home_contract::ACK_FILE: &str
 pub const formiga_home_contract::ACK_FORMAT: &str
+pub const formiga_home_contract::FEELINGS_READER_VERSION: u32
 pub const formiga_home_contract::HOME_FORMAT_VERSION: u32
 pub const formiga_home_contract::INDOORS_FILE: &str
 pub const formiga_home_contract::INDOORS_FORMAT: &str

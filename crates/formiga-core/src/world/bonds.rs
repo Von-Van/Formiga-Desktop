@@ -18,6 +18,11 @@ pub(crate) fn normalize_relationships(save: &mut SaveFile) {
         if !creature_ids.contains(&a) || !creature_ids.contains(&b) {
             continue;
         }
+        // A pair stored the other way round has its one-sided feelings the other way round too.
+        if relationship.a != a {
+            relationship.wariness.swap(0, 1);
+            relationship.irritation.swap(0, 1);
+        }
         relationship.a = a;
         relationship.b = b;
         canonical
@@ -27,6 +32,12 @@ pub(crate) fn normalize_relationships(save: &mut SaveFile) {
                 existing.familiarity = existing.familiarity.max(relationship.familiarity);
                 existing.playfulness = existing.playfulness.max(relationship.playfulness);
                 existing.avoidance = existing.avoidance.max(relationship.avoidance);
+                for side in 0..2 {
+                    existing.wariness[side] =
+                        existing.wariness[side].max(relationship.wariness[side]);
+                    existing.irritation[side] =
+                        existing.irritation[side].max(relationship.irritation[side]);
+                }
             })
             .or_insert(relationship);
     }
@@ -119,10 +130,14 @@ pub(super) fn add_arrival_relationships(
     relationships.dedup_by_key(|relationship| (relationship.a, relationship.b));
 }
 
+/// The companion `creature` weighs its social choices against: the one it has `in_mind` just now
+/// (`feelings.rs`), a close friend sailing through the air whoever it had in mind, and otherwise
+/// the one it is closest to.
 pub(super) fn preferred_bond_context(
     creature: &Creature,
     creatures: &[Creature],
     relationships: &[CreatureRelationship],
+    in_mind: Option<CreatureId>,
 ) -> Option<BondContext> {
     relationships
         .iter()
@@ -134,18 +149,20 @@ pub(super) fn preferred_bond_context(
                 .find(|target| target.id == target_id && target.state.arrival_delay_secs <= 0.0)?;
             let distance = creature.state.position.distance(target.state.position);
             let same_monitor = creature.state.surface.monitor_id == target.state.surface.monitor_id;
-            let score = relationship.closeness()
+            let score = relationship.closeness_for(creature.id)
                 + i16::from(relationship.playfulness) / 2
                 + if same_monitor { 32 } else { -128 };
+            let tossed_friend =
+                target.state.action == ActionKind::Tossed && relationship.affinity >= 128;
             Some((
-                score,
+                (tossed_friend, in_mind == Some(target.id), score),
                 std::cmp::Reverse(target.id),
                 target,
                 relationship,
                 distance,
             ))
         })
-        .max_by_key(|(score, target_id, ..)| (*score, *target_id))
+        .max_by_key(|(rank, target_id, ..)| (*rank, *target_id))
         .map(|(_, _, target, relationship, distance)| BondContext {
             target_creature: target.id,
             target_position: target.state.position,

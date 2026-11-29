@@ -18,6 +18,7 @@ mod colony;
 mod discovery;
 mod echo_fox;
 mod experience;
+mod feelings;
 mod generation;
 mod habits;
 mod home;
@@ -157,6 +158,10 @@ pub struct World {
     /// The little moments a temperament makes of what goes on: who is waiting to react to what,
     /// who is having a while to itself, and when the next prank is due. Runtime only.
     antics: antics::Antics,
+    /// What companions feel about one another on their own account as it plays out: who each
+    /// has in mind, hellos waiting for their answer, and who is keeping clear of whom. Runtime
+    /// only; the feelings themselves are kept with each pair's bond.
+    feelings: feelings::Feelings,
     /// What residents are doing about the village beyond strolling and the quiet moments at their
     /// doors: tending the gardens, seeing to their houses, indoors, up on a roof, or in the middle
     /// of a small mishap. Runtime only, like the moments.
@@ -495,6 +500,7 @@ impl World {
             tows: tows::TowTable::default(),
             beats: beats::Beats::new(&streams),
             antics: antics::Antics::new(&streams),
+            feelings: feelings::Feelings::new(&streams),
             village_life: BTreeMap::new(),
             village_life_rng: streams.rng("village-life", 0),
             village_memory: village_company::Memory::default(),
@@ -714,6 +720,9 @@ impl World {
         // strike their poses again as they do.
         self.let_go_of_journey_poses();
         if home_active {
+            // Two at home make it up with a warm welcome, and wait between tries as on the
+            // desktop: only that wait counts down here, none of the desktop's own reactions.
+            self.feelings.wait_to_mend(dt);
             self.advance_village_moment(dt);
             self.advance_wonders(dt, desktop, true);
             self.tick_homebound_creatures(timeline_now, dt, desktop);
@@ -776,6 +785,7 @@ impl World {
         self.advance_attention(desktop, dt, observations_ready);
         self.advance_wonders(dt, desktop, false);
         self.advance_surroundings(dt, desktop);
+        self.advance_feelings(dt, desktop);
         self.creature_views.clear();
         self.creature_views.extend_from_slice(&self.save.creatures);
         self.relationship_views.clear();

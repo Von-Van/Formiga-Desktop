@@ -42,6 +42,10 @@ pub(super) enum Cue {
     Mishap(CreatureId),
     /// Somebody said no to joining in.
     Declined(CreatureId),
+    /// Two of them had words.
+    Squabbled(CreatureId, CreatureId),
+    /// The first had its toy taken by the second, and minded.
+    Robbed(CreatureId, CreatureId),
 }
 
 /// Something that follows a moment a beat later: a bubble, or a beat of its own.
@@ -293,14 +297,14 @@ impl World {
 
     /// Whether a companion can have one of these moments now: free for a beat, and not still
     /// having a while to itself after the last one.
-    fn antic_ready(&self, creature: &Creature) -> bool {
+    pub(super) fn antic_ready(&self, creature: &Creature) -> bool {
         !self.antics.cooldowns.contains_key(&creature.id) && beats::free_for_a_beat(self, creature)
     }
 
     /// Holds a companion in a beat, turned toward `look` if it names a place, with a bubble over
     /// it, and gives it a while to itself afterwards. Reduced motion keeps the bubble and leaves
     /// out the pose.
-    fn play_antic(
+    pub(super) fn play_antic(
         &mut self,
         id: CreatureId,
         kind: BeatKind,
@@ -371,6 +375,15 @@ impl World {
                     && self.antics.rng.random_bool(0.75)
                 {
                     self.play_antic(id, BeatKind::Huff, 2.6, look, Some(BubbleIcon::Jealous));
+                    // And holds it against the one who got the fuss, for a while.
+                    Self::emit(
+                        &mut self.events,
+                        WorldEvent::BondInteraction {
+                            a: petted,
+                            b: id,
+                            experience: RelationshipExperience::Envied,
+                        },
+                    );
                 }
                 true
             }
@@ -414,6 +427,38 @@ impl World {
                     world.play_antic(id, BeatKind::Stomp, 1.8, None, None);
                 }
             }),
+            // Words were had: each grumbles, and whoever is free turns its back on the other.
+            Cue::Squabbled(a, b) => {
+                for (id, other) in [(a, b), (b, a)] {
+                    self.show_bubble(id, BubbleIcon::Grumble);
+                    let (Some(at), Some(other_at)) =
+                        (self.position_of(id), self.position_of(other))
+                    else {
+                        continue;
+                    };
+                    let ready = self
+                        .save
+                        .creatures
+                        .iter()
+                        .find(|c| c.id == id)
+                        .is_some_and(|c| self.antic_ready(c));
+                    if ready {
+                        let away = Point {
+                            x: at.x * 2.0 - other_at.x,
+                            y: at.y,
+                        };
+                        self.play_antic(id, BeatKind::Huff, 2.4, Some(away), None);
+                    }
+                }
+                true
+            }
+            // Its toy went off with somebody else: a stamp of the foot at them.
+            Cue::Robbed(id, thief) => {
+                let look = self.position_of(thief);
+                self.in_character(id, |world, _| {
+                    world.play_antic(id, BeatKind::Stomp, 1.8, look, Some(BubbleIcon::Grumble));
+                })
+            }
         }
     }
 
@@ -482,6 +527,15 @@ impl World {
                 1.0,
             ));
             self.antics.bubble_later(target, BubbleIcon::Surprise, 1.0);
+            // Whether that was funny is the friend's to say (`chemistry.rs`).
+            Self::emit(
+                &mut self.events,
+                WorldEvent::BondInteraction {
+                    a: prankster,
+                    b: target,
+                    experience: RelationshipExperience::Pranked,
+                },
+            );
             return;
         }
     }

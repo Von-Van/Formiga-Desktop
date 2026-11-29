@@ -1191,7 +1191,14 @@ impl World {
             {
                 continue;
             }
-            let bond = self.bond(invite.from, invite.to);
+            // What the one being called on feels about the caller on its own account: its
+            // welcome is cooler the more it would rather keep away.
+            let feeling =
+                relationship_between(&self.save.relationships, invite.from, invite.to).copied();
+            let cross = feeling.map_or(0, |r| r.irritation_of(invite.to));
+            let wary = feeling.map_or(0, |r| r.wariness_of(invite.to));
+            let bond = self.bond(invite.from, invite.to)
+                - f32::from(feeling.map_or(0, |r| r.aversion(invite.to))) / 255.0 * 2.0;
             let Some(from) = self
                 .save
                 .creatures
@@ -1220,6 +1227,45 @@ impl World {
             }
             let (reply, sulk) =
                 reply_of(creature, invite.purpose, bond, &mut self.village_life_rng);
+            // One cross with the caller says no with a huff, which the caller is left to mind,
+            // and one shy of it answers from behind its paws.
+            let sulk = if reply == Reply::Decline && cross >= FEELING_SHOWS {
+                Some(BeatKind::Huff)
+            } else {
+                sulk
+            };
+            let reply = if reply == Reply::Warm && wary >= FEELING_SHOWS {
+                Reply::Shy
+            } else {
+                reply
+            };
+            // A welcome from one of two with something between them, warm or shy, is the two
+            // making it up, in the village as on the desktop.
+            if reply != Reply::Decline
+                && feeling.is_some_and(|r| r.tension() >= feelings::MENDABLE_TENSION)
+                && !self.feelings.mending(invite.from, invite.to)
+            {
+                self.feelings.begin_mending(invite.from, invite.to);
+                bubbles::show(&mut self.bubbles, invite.to, BubbleIcon::Heart);
+                Self::emit(
+                    &mut self.events,
+                    WorldEvent::BondInteraction {
+                        a: invite.from,
+                        b: invite.to,
+                        experience: RelationshipExperience::MadeUp,
+                    },
+                );
+            }
+            if reply == Reply::Decline && cross >= FEELING_SHOWS / 2 {
+                Self::emit(
+                    &mut self.events,
+                    WorldEvent::BondInteraction {
+                        a: invite.to,
+                        b: invite.from,
+                        experience: RelationshipExperience::Snubbed,
+                    },
+                );
+            }
             let at = creature.state.position;
             let (place, place_depth) = match invite.purpose {
                 Purpose::Play => (

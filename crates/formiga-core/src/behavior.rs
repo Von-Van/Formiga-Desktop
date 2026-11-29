@@ -124,7 +124,7 @@ pub fn choose_action<R: Rng + ?Sized>(
                 d.sleep_pressure * 1.2
                     + (1.0 - d.energy)
                     + f32::from(night) * p.sleep_timing * 0.35
-                    + sleep_companion_score(context)
+                    + sleep_companion_score(creature, context)
             }
             ActionKind::InvestigateCursor => {
                 if cursor_distance < 180.0 && creature.state.cursor_cooldown <= 0.0 {
@@ -227,7 +227,7 @@ pub fn choose_action<R: Rng + ?Sized>(
             )),
         ActionKind::Sleep => context
             .bond
-            .filter(|bond| sleep_companion_eligible(*bond))
+            .filter(|bond| sleep_companion_eligible(creature, *bond))
             .map(|bond| {
                 (
                     Some(bond.target_creature),
@@ -273,22 +273,22 @@ fn beside_target(actor: Point, target: Point) -> Point {
     }
 }
 
-fn sleep_companion_eligible(bond: BondContext) -> bool {
+fn sleep_companion_eligible(creature: &Creature, bond: BondContext) -> bool {
     bond.distance <= 180.0
         && bond.relationship.affinity >= 96
         && bond.relationship.familiarity >= 48
-        && bond.relationship.avoidance < 128
+        && bond.relationship.aversion(creature.id) < crate::FEELING_SHOWS
         && !matches!(bond.target_action, ActionKind::Dragged | ActionKind::Tossed)
 }
 
-fn sleep_companion_score(context: BehaviorContext) -> f32 {
+fn sleep_companion_score(creature: &Creature, context: BehaviorContext) -> f32 {
     context
         .bond
-        .filter(|bond| sleep_companion_eligible(*bond))
+        .filter(|bond| sleep_companion_eligible(creature, *bond))
         .map_or(0.0, |bond| {
             relationship_unit(bond.relationship.affinity) * 0.22
                 + relationship_unit(bond.relationship.familiarity) * 0.12
-                - relationship_unit(bond.relationship.avoidance) * 0.24
+                - relationship_unit(bond.relationship.aversion(creature.id)) * 0.24
         })
 }
 
@@ -378,7 +378,8 @@ fn social_score(
             let affinity = relationship_unit(bond.relationship.affinity);
             let familiarity = relationship_unit(bond.relationship.familiarity);
             let playfulness = relationship_unit(bond.relationship.playfulness);
-            let avoidance = relationship_unit(bond.relationship.avoidance);
+            // What it would rather keep away from is its own to feel: the other may not mind it.
+            let avoidance = relationship_unit(bond.relationship.aversion(creature.id));
             let playful = if action == ActionKind::SocialPlay {
                 playfulness * 0.5
             } else {
@@ -388,7 +389,7 @@ fn social_score(
                 + affinity * 0.38
                 + familiarity * 0.22
                 + playful
-                - avoidance * 0.7
+                - avoidance * 1.4
                 + extra
         }
         None => match context.nearest_creature_distance {
@@ -676,6 +677,7 @@ mod tests {
             familiarity,
             playfulness,
             avoidance,
+            ..CreatureRelationship::default()
         };
         context.nearest_creature_distance = Some(60.0);
         context.nearest_creature_position = Some(target_position);
@@ -732,6 +734,7 @@ mod tests {
                 familiarity: 220,
                 playfulness: 220,
                 avoidance: 0,
+                ..CreatureRelationship::default()
             },
             target_action: ActionKind::Idle,
             target_surface: SurfaceKind::ScreenFloor,

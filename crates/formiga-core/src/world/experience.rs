@@ -28,6 +28,8 @@ impl World {
             return;
         }
         self.observation_elapsed %= OBSERVATION_INTERVAL_SECS;
+        // Time passes for what the colony feels wherever it is spending it.
+        self.fade_feelings();
         for creature in &self.save.creatures {
             if creature.state.arrival_delay_secs > 0.0 {
                 continue;
@@ -416,6 +418,19 @@ impl World {
                         RelationshipExperience::Squabble | RelationshipExperience::StoleToy => -1.5,
                         _ => 0.0,
                     };
+                    // Something only the second of them minded makes only that one a little less
+                    // sociable.
+                    if experience.one_sided()
+                        && experience != RelationshipExperience::StoleToy
+                        && let Some(creature) = creature_mut(&mut self.save.creatures, b)
+                    {
+                        let axis = lean(creature.temperament().axes.social);
+                        LearnedTendencies::learn(
+                            &mut creature.tendencies.sociability,
+                            -0.5 * readily(-axis),
+                        );
+                        changed_profiles.push(b);
+                    }
                     if social != 0.0 {
                         for id in [a, b] {
                             if let Some(creature) = creature_mut(&mut self.save.creatures, id) {
@@ -429,13 +444,24 @@ impl World {
                             }
                         }
                     }
+                    // How it lands is the pair's own: their chemistry scales what is shared, and
+                    // says how much the one it happened to minds (`chemistry.rs`).
+                    let chemistry = self.chemistry_between(a, b);
+                    if experience.warm() {
+                        self.feelings.keep_up(a, b);
+                    }
+                    let feelings = &mut self.feelings;
                     if let Some(relationship) =
                         relationship_mut_or_insert(&mut self.save.relationships, a, b)
                     {
-                        let before = relationship.affinity;
-                        relationship.apply(experience);
-                        if before < discovery::CLOSE_FRIENDSHIP_AFFINITY
-                            && relationship.affinity >= discovery::CLOSE_FRIENDSHIP_AFFINITY
+                        let before = *relationship;
+                        let actor = relationship.side(a).unwrap_or(0);
+                        chemistry.land(relationship, experience, actor, &mut |amount| {
+                            feelings.roll(amount)
+                        });
+                        let after = *relationship;
+                        if before.affinity < discovery::CLOSE_FRIENDSHIP_AFFINITY
+                            && after.affinity >= discovery::CLOSE_FRIENDSHIP_AFFINITY
                         {
                             self.save.companion.remember(
                                 Some(a.min(b)),
@@ -443,6 +469,35 @@ impl World {
                                 now,
                             );
                         }
+                        // A falling-out is the moment there is a good deal between them, and a
+                        // making-up worth writing down is one that had something to make up.
+                        if before.tension() < FEELING_STRONG && after.tension() >= FEELING_STRONG {
+                            self.save.companion.remember(
+                                Some(a.min(b)),
+                                crate::JournalMoment::FellOut(a.max(b)),
+                                now,
+                            );
+                        }
+                        if experience == RelationshipExperience::MadeUp
+                            && before.tension() >= FEELING_SHOWS
+                        {
+                            self.save.companion.remember(
+                                Some(a),
+                                crate::JournalMoment::MadeUp(b),
+                                now,
+                            );
+                        }
+                    }
+                    match experience {
+                        RelationshipExperience::Squabble => {
+                            self.antics.cue(antics::Cue::Squabbled(a, b));
+                        }
+                        RelationshipExperience::StoleToy
+                            if chemistry.touchiness[usize::from(a < b)] >= 0.35 =>
+                        {
+                            self.antics.cue(antics::Cue::Robbed(b, a));
+                        }
+                        _ => {}
                     }
                     if let Some(pair) = crate::tally_mut_or_insert(&mut self.save.tallies, a, b) {
                         // The event names whoever began it first, so whether that was the pair's
