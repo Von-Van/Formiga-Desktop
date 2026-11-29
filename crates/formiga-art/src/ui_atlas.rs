@@ -113,7 +113,7 @@ pub const LABEL_ROW_GAP: u32 = 2;
 /// Fewest items a menu may hold.
 pub const MENU_MIN_ITEMS: usize = 2;
 /// Most items a menu may hold.
-pub const MENU_MAX_ITEMS: usize = 4;
+pub const MENU_MAX_ITEMS: usize = 5;
 
 const GLYPH_WIDTH: u32 = 3;
 const GLYPH_HEIGHT: u32 = 5;
@@ -164,8 +164,8 @@ impl SpriteRect {
 
 /// What a cell of the right-click menu offers.
 ///
-/// A colony creature is offered `Snack, Toy, Home, Profile`, with `Moment` in place of `Home`
-/// while the houses are out and there is something the village could share. A visitor is offered
+/// A colony creature is offered `Snack, Toy, MagicFruit, Home, Profile`, with `Moment` in place
+/// of `Home` while the houses are out and there is something the village could share. A visitor is offered
 /// `Snack, Toy, Stay, Profile` while it may still be invited to stay, and
 /// `Snack, Toy, CopyCode, Profile` once it cannot. `Moment` opens a second strip beside the first,
 /// holding the moments on offer — `Picnic`, `Dance`, `Nap` — and `Stop` while one is under way.
@@ -191,10 +191,11 @@ pub enum MenuIcon {
     Move,
     PutAway,
     Out,
+    MagicFruit,
 }
 
 impl MenuIcon {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Snack,
         Self::Toy,
         Self::Home,
@@ -211,6 +212,7 @@ impl MenuIcon {
         Self::Move,
         Self::PutAway,
         Self::Out,
+        Self::MagicFruit,
     ];
 
     fn index(self) -> u32 {
@@ -245,6 +247,7 @@ pub fn menu_label_text(icon: MenuIcon) -> &'static str {
         MenuIcon::Move => "move",
         MenuIcon::PutAway => "put away",
         MenuIcon::Out => "out",
+        MenuIcon::MagicFruit => "magic fruit",
     }
 }
 
@@ -270,7 +273,7 @@ impl MenuRect {
 
 /// Where a menu's frame, cells, notch and label tab sit, in art pixels.
 ///
-/// Pure arithmetic: no atlas, no canvas, no allocation. `MenuLayout::new` accepts 2 to 4 items;
+/// Pure arithmetic: no atlas, no canvas, no allocation. `MenuLayout::new` accepts 2 to 5 items;
 /// anything else yields an empty layout whose `size` is `(0, 0)` and whose `hit_test` is always
 /// `None`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -450,9 +453,9 @@ impl UiAtlasRenderer {
 
         // Menu frames: pointing at a creature, and plain for a strip beside another.
         for cells in MENU_MIN_ITEMS..=MENU_MAX_ITEMS {
-            let rect = Self::menu_frame(cells as u8).expect("2..=4 cells have a frame");
+            let rect = Self::menu_frame(cells as u8).expect("2..=5 cells have a frame");
             draw_menu_frame(&mut canvas, rect.x as i32, rect.y as i32, cells as u32);
-            let plain = Self::menu_frame_plain(cells as u8).expect("2..=4 cells have a frame");
+            let plain = Self::menu_frame_plain(cells as u8).expect("2..=5 cells have a frame");
             draw_menu_body(&mut canvas, plain.x as i32, plain.y as i32, cells as u32);
         }
 
@@ -1554,6 +1557,33 @@ fn draw_menu_icon(canvas: &mut Canvas, x: i32, y: i32, icon: MenuIcon) {
             ],
             &[('o', OUTLINE), ('#', TAN_DEEP), ('+', GOLD), ('t', TEAL)],
         ),
+        // A star fruit, glowing: the one a companion finds in its meal now and then. Edged in
+        // amber, since gold alone is faint on the strip's paper.
+        MenuIcon::MagicFruit => stamp(
+            canvas,
+            x,
+            y,
+            &[
+                ".....oo.....",
+                "....o##o....",
+                "....o##o....",
+                ".ooo#cc#ooo.",
+                "o####cc####o",
+                ".o##cccc##o.",
+                "..o#cccc#o..",
+                "..o######o..",
+                ".o###++###o.",
+                ".o##+oo+##o.",
+                "o##oo..oo##o",
+                "ooo......ooo",
+            ],
+            &[
+                ('#', GLINT_GOLD),
+                ('+', AMBER),
+                ('c', GLINT_CORE),
+                ('o', AMBER_DEEP),
+            ],
+        ),
         MenuIcon::Inside => stamp(
             canvas,
             x,
@@ -1917,14 +1947,14 @@ mod tests {
     }
 
     #[test]
-    fn menu_layouts_pack_two_to_four_cells_without_overlap() {
+    fn menu_layouts_pack_two_to_five_cells_without_overlap() {
         for count in MENU_MIN_ITEMS..=MENU_MAX_ITEMS {
             let items: Vec<MenuIcon> = MenuIcon::ALL.into_iter().take(count).collect();
             let layout = MenuLayout::new(&items);
             assert_eq!(layout.len(), count);
             let (width, height) = layout.size();
             assert_eq!(height, MENU_STRIP_HEIGHT);
-            let frame = UiAtlasRenderer::menu_frame(count as u8).expect("2..=4 cells have a frame");
+            let frame = UiAtlasRenderer::menu_frame(count as u8).expect("2..=5 cells have a frame");
             assert_eq!((frame.width, frame.height), (width, height));
             for index in 0..count {
                 let cell = layout.cell(index).expect("cell exists");
@@ -2099,11 +2129,11 @@ mod tests {
     }
 
     #[test]
-    fn a_menu_outside_two_to_four_items_is_empty() {
+    fn a_menu_outside_two_to_five_items_is_empty() {
         for items in [
             vec![],
             vec![MenuIcon::Snack],
-            vec![MenuIcon::Snack; 5],
+            vec![MenuIcon::Snack; 6],
             vec![MenuIcon::Snack; 9],
         ] {
             let layout = MenuLayout::new(&items);
@@ -2115,7 +2145,7 @@ mod tests {
             assert_eq!(layout.hit_test(1.0, 1.0), None);
         }
         assert_eq!(UiAtlasRenderer::menu_frame(1), None);
-        assert_eq!(UiAtlasRenderer::menu_frame(5), None);
+        assert_eq!(UiAtlasRenderer::menu_frame(6), None);
         assert_eq!(UiAtlasRenderer::menu_frame(0), None);
     }
 }

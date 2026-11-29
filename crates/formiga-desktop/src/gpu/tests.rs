@@ -1367,7 +1367,7 @@ fn a_bubble_at_the_edge_of_a_display_stays_on_it() {
     assert_eq!(right, DRAWABLE.width as f32 - width);
 }
 
-fn placed_menu(below: bool) -> (MenuLayout, [MenuIcon; 4], MenuPlacement) {
+fn placed_menu(below: bool) -> (MenuLayout, Vec<MenuIcon>, MenuPlacement) {
     use crate::creature_menu::{LocalRect, MenuAnchor, MenuTarget, menu_items, place};
     let items = menu_items(MenuTarget::Member, false);
     let layout = MenuLayout::new(&items);
@@ -1411,8 +1411,11 @@ fn an_open_menu_draws_one_frame_one_quad_per_cell_and_one_label_tab() {
         labels: None,
         side: None,
     };
-    // Nothing hovered: the frame and its four cells, and no tab.
-    assert_eq!(menu_quads(view(None), DRAWABLE).len(), 6 * 5);
+    // Nothing hovered: the frame and its cells, and no tab.
+    assert_eq!(
+        menu_quads(view(None), DRAWABLE).len(),
+        6 * (1 + items.len())
+    );
     // An item that could not be done: "not now" under it, in place of any hovered label.
     let not_now = menu_quads(
         MenuView {
@@ -1421,16 +1424,16 @@ fn an_open_menu_draws_one_frame_one_quad_per_cell_and_one_label_tab() {
         },
         DRAWABLE,
     );
-    assert_eq!(not_now.len(), 6 * 6);
+    assert_eq!(not_now.len(), 6 * (2 + items.len()));
     let tab = UiAtlasRenderer::menu_unavailable_label();
     let sprite = quad_sprite(&not_now[not_now.len() - 6..]);
     close(sprite.0, tab.x as f32, "not-now sprite x");
     close(sprite.2, tab.width as f32, "not-now sprite width");
     let hovered = menu_quads(view(Some(2)), DRAWABLE);
-    assert_eq!(hovered.len(), 6 * 6);
+    assert_eq!(hovered.len(), 6 * (2 + items.len()));
 
     // The frame quad is the atlas's own four-cell frame, at the placed top-left.
-    let expected = UiAtlasRenderer::menu_frame(4).expect("four cells have a frame");
+    let expected = UiAtlasRenderer::menu_frame(items.len() as u8).expect("four cells have a frame");
     let sprite = quad_sprite(&hovered[..6]);
     close(sprite.0, expected.x as f32, "frame sprite x");
     close(sprite.1, expected.y as f32, "frame sprite y");
@@ -1503,11 +1506,12 @@ fn a_menu_showing_every_label_draws_one_tab_per_item_where_the_row_puts_it() {
         let quads = menu_quads(view, DRAWABLE);
         assert_eq!(
             quads.len(),
-            6 * (5 + items.len()),
-            "frame, cells, four tabs"
+            6 * (1 + 2 * items.len()),
+            "frame, cells, a tab for each"
         );
         for (offset, (index, tab)) in row.tabs().enumerate() {
-            let quad = &quads[6 * (5 + offset)..6 * (6 + offset)];
+            let first = 1 + items.len() + offset;
+            let quad = &quads[6 * first..6 * (first + 1)];
             let (left, top, right, bottom) = quad_pixels(quad);
             close(left, tab.x, "tab left");
             close(top, tab.y, "tab top");
@@ -1526,14 +1530,18 @@ fn a_menu_showing_every_label_draws_one_tab_per_item_where_the_row_puts_it() {
             },
             DRAWABLE,
         );
-        assert_eq!(not_now.len(), 6 * 6, "not now in place of the row");
+        assert_eq!(
+            not_now.len(),
+            6 * (2 + items.len()),
+            "not now in place of the row"
+        );
     }
 }
 
 #[test]
 fn the_label_tab_hangs_under_the_hovered_cell_and_inside_the_strip() {
     let (layout, items, placement) = placed_menu(false);
-    for hovered in 0..4 {
+    for hovered in 0..items.len() {
         let quads = menu_quads(
             MenuView {
                 creature_id: Some(1),
@@ -1547,7 +1555,7 @@ fn the_label_tab_hangs_under_the_hovered_cell_and_inside_the_strip() {
             },
             DRAWABLE,
         );
-        let tab = &quads[6 * 5..];
+        let tab = &quads[6 * (1 + items.len())..];
         let (left, top, right, bottom) = quad_pixels(tab);
         let sprite = UiAtlasRenderer::menu_label(items[hovered]);
         close(quad_sprite(tab).0, sprite.x as f32, "tab sprite x");
@@ -1668,7 +1676,9 @@ fn a_menu_under_a_creature_flips_only_its_frame() {
     );
     close(
         quad_sprite(frame).0,
-        UiAtlasRenderer::menu_frame(4).expect("frame").x as f32,
+        UiAtlasRenderer::menu_frame(items.len() as u8)
+            .expect("frame")
+            .x as f32,
         "flipped frame sprite x",
     );
     // The cells and the tab are not flipped, and the cells start a notch further down.

@@ -15,12 +15,13 @@ fn offer(kind: OfferKind, creature_id: CreatureId) -> WorldCommand {
     match kind {
         OfferKind::Snack => WorldCommand::OfferSnack { creature_id },
         OfferKind::Toy => WorldCommand::OfferToy { creature_id },
+        OfferKind::MagicFruit => WorldCommand::OfferMagicFruit { creature_id },
     }
 }
 
 fn accepted(world: &World, creature_id: CreatureId, kind: OfferKind) -> bool {
     let wanted = match kind {
-        OfferKind::Snack => ActionKind::Eat,
+        OfferKind::Snack | OfferKind::MagicFruit => ActionKind::Eat,
         OfferKind::Toy => ActionKind::SoloPlay,
     };
     world
