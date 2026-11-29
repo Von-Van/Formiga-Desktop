@@ -6,6 +6,7 @@ use time::macros::datetime;
 mod ambient;
 mod antics;
 mod arrivals;
+mod bond_moments;
 mod bonds;
 mod bubbles;
 mod colony_management;

@@ -400,8 +400,19 @@ impl World {
             if plan.experience == RelationshipExperience::MadeUp {
                 let lets = (0.9 - f32::from(cross) / 400.0).clamp(0.3, 0.9);
                 if self.feelings.chance(lets) {
-                    self.show_bubble(plan.target, BubbleIcon::Heart);
-                    self.antics.bubble_later(caller, BubbleIcon::Heart, 0.6);
+                    // A last huff where it is free to give one, and then it cannot keep it up.
+                    if ready {
+                        self.play_antic(
+                            plan.target,
+                            BeatKind::Forgive,
+                            2.6,
+                            Some(caller_at),
+                            Some(BubbleIcon::Heart),
+                        );
+                    } else {
+                        self.show_bubble(plan.target, BubbleIcon::Heart);
+                    }
+                    self.antics.bubble_later(caller, BubbleIcon::Heart, 1.2);
                 } else {
                     // Not yet. Having been sought out still counts for a little.
                     if let Some(plan) = self.bond_plans.get_mut(&caller) {

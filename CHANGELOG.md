@@ -64,6 +64,22 @@ follows its temperaments: two of the four grown colonies, all of one easy-going 
   crossness with another as bands, listed only where one shows. `TravelSnapshot::standing` and
   `feeling` look them up. A standing word a reader does not know reads as `Standing::Unknown`,
   and may still name who feels it; Formiga Home's household check now allows the same.
+- A bond shows when a third companion is about, and when two meet again, in five new moments put
+  together from poses the colony already had. When somebody is pranked, spooked or minds its toy
+  being taken, a close friend standing by takes its part: a feisty or guardian sort draws itself up at
+  whoever did it and stamps a foot, and is a little cross with them afterwards, while a gentle
+  one goes to its friend with its paws out, and the fright is a little less for it. A jealous
+  companion whose best friend has a game with somebody it is not fond of huffs at that somebody.
+  Best friends who have not been near each other for five minutes bounce and have a little dance
+  when they meet; rivals draw themselves up at each other, chins up, and get down low, ready to
+  go. And the one sought out to make it up gives a last huff before it cannot keep it up.
+  `formiga-tools feelings-sheet --moments` draws them all. Measured with `bonds-watch` as
+  above, against a build without them: a friend steps in about five times in an eight-hour
+  day (4.8), a jealous onlooker huffs about twice (1.6), and hellos rise by about eighteen a
+  day, which is the reunions. Squabbles went from 1.7 to 2.4 a day and makings-up from 0.6 to
+  0.8; how the seventy pairs ended is unchanged but for one fewer at best friends, no pair
+  ended cross enough to show against one before, and wariness is a little lower on average
+  (2.2 against 3.1), which is the comforting.
 
 ### Changed
 

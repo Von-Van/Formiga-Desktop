@@ -12,6 +12,7 @@ mod arrivals;
 mod attention;
 mod battle;
 mod beats;
+mod bond_moments;
 mod bonds;
 mod bubbles;
 mod colony;
@@ -162,6 +163,10 @@ pub struct World {
     /// has in mind, hellos waiting for their answer, and who is keeping clear of whom. Runtime
     /// only; the feelings themselves are kept with each pair's bond.
     feelings: feelings::Feelings,
+    /// The moments a bond makes when a third companion is about or two meet again: what has
+    /// just happened that a friend might take up, and how long each pair has been apart. Runtime
+    /// only.
+    bond_moments: bond_moments::BondMoments,
     /// What residents are doing about the village beyond strolling and the quiet moments at their
     /// doors: tending the gardens, seeing to their houses, indoors, up on a roof, or in the middle
     /// of a small mishap. Runtime only, like the moments.
@@ -501,6 +506,7 @@ impl World {
             beats: beats::Beats::new(&streams),
             antics: antics::Antics::new(&streams),
             feelings: feelings::Feelings::new(&streams),
+            bond_moments: bond_moments::BondMoments::new(&streams),
             village_life: BTreeMap::new(),
             village_life_rng: streams.rng("village-life", 0),
             village_memory: village_company::Memory::default(),
@@ -786,6 +792,7 @@ impl World {
         self.advance_wonders(dt, desktop, false);
         self.advance_surroundings(dt, desktop);
         self.advance_feelings(dt, desktop);
+        self.advance_bond_moments(dt, desktop);
         self.creature_views.clear();
         self.creature_views.extend_from_slice(&self.save.creatures);
         self.relationship_views.clear();
