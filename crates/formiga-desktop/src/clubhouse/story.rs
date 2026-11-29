@@ -160,7 +160,7 @@ fn moment_line(
             "Found a wonder {when}: the {}.",
             kind.label().to_lowercase()
         ),
-        JournalMoment::NewLook => format!("Came back from Formiga Farm with a new look {when}."),
+        JournalMoment::NewLook => format!("Got a new look {when}."),
         JournalMoment::HouseVisit => format!("You spent a while inside its house {when}."),
         _ => return None,
     })

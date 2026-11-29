@@ -132,6 +132,9 @@ impl World {
             }
             WorldCommand::OfferSnack { creature_id } => self.offer_snack(creature_id, desktop),
             WorldCommand::OfferToy { creature_id } => self.offer_toy(creature_id, desktop),
+            WorldCommand::OfferMagicFruit { creature_id } => {
+                self.offer_magic_fruit(creature_id, desktop)
+            }
             WorldCommand::SendHome => self.send_home(desktop),
             WorldCommand::SendOut => self.send_out(),
             WorldCommand::PutOutWonder { kind } => self.put_out_wonder(kind, desktop),

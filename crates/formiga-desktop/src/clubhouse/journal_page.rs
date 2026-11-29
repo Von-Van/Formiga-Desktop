@@ -1,6 +1,8 @@
-//! The Journal page: every moment written down, searched and filtered, the guest book, the
-//! scrapbook of finds, the souvenirs brought home from Formiga Hill, the cups won in Formiga
-//! Battle, and the page of wonders.
+//! The Journal page: a list of what it holds, each a section with a page of its own
+//! (`sections`): every moment written down day by day, searched and filtered; the milestones;
+//! the moments kept; the guest book; the scrapbook of finds; the souvenirs brought home from
+//! Formiga Hill; the cups won in Formiga Battle; and the wonders. A section with nothing in it
+//! yet is not listed.
 
 use super::shell::Shell;
 use super::*;
@@ -423,8 +425,6 @@ fn guest_book(
     {
         return;
     }
-    journal::kicker(ui, "The guest book");
-    ui.add_space(6.0);
     if let Some(guest) = visiting {
         card(ui, |ui| {
             ui.strong(format!("{} is visiting", guest.creature.name));
@@ -568,144 +568,30 @@ impl JournalState {
     }
 }
 
-fn page(
-    ui: &mut Ui,
-    save: &SaveFile,
-    state: &mut JournalState,
-    shell: &mut Shell,
-    reading: Option<&today::Reading>,
-    outcome: &mut SettingsOutcome,
-) {
-    let offset = local_offset();
-    let now = OffsetDateTime::now_utc();
-    state.pin_spots.clear();
-    // The magnifier in the heading's corner brings out the search and the filters.
-    let corner = ui.max_rect().right_top();
-    journal::page_heading(
-        ui,
-        crate::settings::SettingsTab::Journal,
-        "Journal",
-        "Small moments, written down before anyone forgets them.",
-    );
-    let filtering =
-        state.filter.is_some() || state.kind.is_some() || !state.search.trim().is_empty();
-    let search_id = egui::Id::new("journal-search");
-    if ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
-        state.searching = true;
-        ui.memory_mut(|memory| memory.request_focus(search_id));
+/// How many of something, in the list's quieter words: "1 moment", "12 moments".
+fn counted(count: usize, one: &str, many: &str) -> String {
+    if count == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{count} {many}")
     }
-    let lens = egui::Rect::from_min_size(corner + egui::vec2(-34.0, 30.0), egui::vec2(30.0, 30.0));
-    let magnifier = companion_page::face_button(
-        ui,
-        lens,
-        egui::Id::new("journal-magnifier"),
-        "Search the journal",
-    )
-    .on_hover_text(format!(
-        "Search the journal, or show only some of it ({}F)",
-        journal::shortcut_modifier()
-    ));
-    {
-        let open = state.searching || filtering;
-        let colour = if open || magnifier.hovered() {
-            forest()
-        } else {
-            muted()
-        };
-        let painter = ui.painter();
-        let glass = lens.center() - egui::vec2(3.0, 3.0);
-        painter.circle_stroke(glass, 8.0, egui::Stroke::new(2.5, colour));
-        painter.line_segment(
-            [glass + egui::vec2(6.0, 6.0), glass + egui::vec2(12.0, 12.0)],
-            egui::Stroke::new(3.0, colour),
-        );
-    }
-    if magnifier.clicked() {
-        state.searching = !state.searching;
-        if state.searching {
-            ui.memory_mut(|memory| memory.request_focus(search_id));
-        } else {
-            state.search.clear();
-            state.kind = None;
-            state.filter = None;
-        }
-    }
-    // A colony only just begun has nothing written down but its arrival: the founders on their
-    // plate and one line, and nothing to look through yet.
-    if (save.companion.journal.is_empty() && save.companion.pins.is_empty())
-        || (today::just_begun(save, now) && save.companion.pins.is_empty())
-    {
-        let local_today = today::today(save, now.to_offset(offset).date(), offset);
-        let mut here = crate::settings::SettingsTab::Journal;
-        today::TodayState::right_now(ui, shell, save, now, &local_today, &mut here);
-        journal::write(
-            ui,
-            format!(
-                "Day {}. Nothing written down yet; I'll jot things here as they happen.",
-                today::colony_day(save, now)
-            ),
-        );
-        ui.add_space(14.0);
-        guest_book(ui, save, shell, outcome, offset, &mut state.all_visitors);
-        state.scrapbook(ui, shell, save);
-        state.souvenirs(ui, save);
-        state.cups(ui, save);
-        state.wonders(ui, save, outcome);
-        return;
-    }
-    // The colony's landmarks, which the journal keeps past their turn to roll out: who arrived,
-    // who grew close, and who first came by.
-    let landmarks: Vec<&JournalEntry> = save
-        .companion
+}
+
+/// The colony's landmarks, newest first, which the journal keeps past their turn to roll out: who
+/// arrived, who grew close, and who first came by.
+fn landmarks(save: &SaveFile) -> Vec<&JournalEntry> {
+    save.companion
         .journal
         .iter()
         .rev()
         .filter(|entry| entry.moment.is_landmark())
-        .collect();
-    if !landmarks.is_empty() {
-        journal::kicker(ui, "Milestones").on_hover_text(
-            "Arrivals, friendships and first visits. The journal holds on to these when \
-             everyday moments roll out.",
-        );
-        ui.add_space(6.0);
-        wide_card(ui, |ui| {
-            for entry in landmarks.iter().take(8) {
-                // The date and the moment as one line of type, so they share a baseline and the
-                // line wraps as a whole in a narrow window.
-                let mut line = journal::label_job(
-                    &format!("{}   ", dates::on(entry.at, offset)),
-                    journal::label_size(journal::text_scale(ui)),
-                    muted(),
-                );
-                let body = ui
-                    .style()
-                    .text_styles
-                    .get(&egui::TextStyle::Body)
-                    .cloned()
-                    .unwrap_or_else(|| egui::FontId::proportional(14.0));
-                line.append(
-                    &moment_text(save, entry),
-                    0.0,
-                    egui::TextFormat {
-                        font_id: body,
-                        color: ink(),
-                        ..Default::default()
-                    },
-                );
-                ui.add(egui::Label::new(line).wrap());
-            }
-            if landmarks.len() > 8 {
-                ui.small(format!(
-                    "{} earlier milestones further down.",
-                    landmarks.len() - 8
-                ));
-            }
-        });
-        ui.add_space(12.0);
-    }
-    // Kept moments sit above the rolling journal and are not repeated inside it. They are read
-    // from the pins themselves rather than from the journal, so keeping a moment still keeps it
-    // once the rolling sixty-four have moved on past it — which is the whole point of a pin.
+        .collect()
+}
+
+/// The moments kept, newest first. They are read from the pins themselves rather than from the
+/// journal, so keeping a moment still keeps it once the rolling sixty-four have moved on past it,
+/// which is the whole point of a pin.
+fn kept_moments(save: &SaveFile) -> Vec<JournalEntry> {
     let mut pinned: Vec<JournalEntry> = save
         .companion
         .pins
@@ -717,29 +603,300 @@ fn page(
         })
         .collect();
     pinned.sort_by_key(|entry| std::cmp::Reverse(entry.at));
-    if !pinned.is_empty() {
-        journal::kicker(
+    pinned
+}
+
+/// What the Journal holds, as the lines of its list: only what has something in it, in the order
+/// the page has always had them. `reading` is what was new when the reader turned to it.
+fn contents(
+    save: &SaveFile,
+    reading: &today::Reading,
+    now: OffsetDateTime,
+) -> Vec<sections::Section> {
+    use sections::Section;
+    let mut list = Vec::new();
+    let pins = save.companion.pins.len();
+    // A colony only just begun has nothing written down but its arrival, and nothing to look
+    // through yet.
+    let begun = !(save.companion.journal.is_empty() || today::just_begun(save, now)) || pins > 0;
+    if begun {
+        let moments = save
+            .companion
+            .journal
+            .iter()
+            .filter(|entry| !save.companion.pinned(entry))
+            .count();
+        let new = save
+            .companion
+            .journal
+            .iter()
+            .filter(|entry| reading.is_new(entry))
+            .count();
+        list.push(Section::new(
+            DAY_BY_DAY,
+            "Day by day",
+            if new > 0 {
+                format!("{} · {new} new", counted(moments, "moment", "moments"))
+            } else {
+                format!(
+                    "{}, searched or filtered",
+                    counted(moments, "moment", "moments")
+                )
+            },
+        ));
+        let milestones = landmarks(save).len();
+        if milestones > 0 {
+            list.push(Section::new(
+                "milestones",
+                "Milestones",
+                format!(
+                    "{} · arrivals, friendships and first visits",
+                    counted(milestones, "milestone", "milestones")
+                ),
+            ));
+        }
+        if pins > 0 {
+            list.push(Section::new(
+                "kept",
+                "Kept moments",
+                format!("{pins} of {MAX_PINNED_ENTRIES} you pinned"),
+            ));
+        }
+    }
+    let visitors = &save.visitors;
+    if visitors.guest.is_some() || !visitors.guest_book.is_empty() || !visitors.favorites.is_empty()
+    {
+        list.push(Section::new(
+            GUEST_BOOK,
+            "The guest book",
+            match &visitors.guest {
+                Some(guest) => format!("{} is visiting", guest.creature.name),
+                None => counted(visitors.guest_book.len(), "visit", "visits"),
+            },
+        ));
+    }
+    let finds = save.companion.scrapbook.len();
+    if finds > 0 {
+        list.push(Section::new(
+            "scrapbook",
+            "The scrapbook",
+            format!("{finds} found"),
+        ));
+    }
+    let souvenirs = save.trips.souvenirs.len();
+    if souvenirs > 0 {
+        list.push(Section::new(
+            "souvenirs",
+            "Souvenirs",
+            format!("{souvenirs} from Formiga Hill"),
+        ));
+    }
+    let cups = save.battle.keepsakes.len();
+    if cups > 0 {
+        list.push(Section::new(
+            "cups",
+            "Cups",
+            format!("{cups} from Formiga Battle"),
+        ));
+    }
+    let wonders = save.companion.wonders.len();
+    if wonders > 0 {
+        list.push(Section::new(
+            "wonders",
+            "Wonders",
+            format!("{wonders} of {} found", WonderKind::ALL.len()),
+        ));
+    }
+    list
+}
+
+/// The section the moments are written in day by day, which is where the journal is searched and
+/// where a link to "the journal" from another page leads.
+pub(crate) const DAY_BY_DAY: &str = "diary";
+/// The section the guest book is in, which is where a visitor's own page leads.
+pub(crate) const GUEST_BOOK: &str = "guests";
+
+fn page(
+    ui: &mut Ui,
+    save: &SaveFile,
+    state: &mut JournalState,
+    shell: &mut Shell,
+    reading: Option<&today::Reading>,
+    outcome: &mut SettingsOutcome,
+) {
+    let tab = crate::settings::SettingsTab::Journal;
+    let offset = local_offset();
+    let now = OffsetDateTime::now_utc();
+    state.pin_spots.clear();
+    let reading = reading.cloned().unwrap_or_default();
+    let list = contents(save, &reading, now);
+    let written = list.iter().any(|section| section.key == DAY_BY_DAY);
+    // The magnifier in the heading's corner brings out the search and the filters.
+    let corner = ui.max_rect().right_top();
+    journal::page_heading(
+        ui,
+        tab,
+        "Journal",
+        "Small moments, written down before anyone forgets them.",
+    );
+    let filtering =
+        state.filter.is_some() || state.kind.is_some() || !state.search.trim().is_empty();
+    let search_id = egui::Id::new("journal-search");
+    // The journal is searched where it is written, day by day: asking for the search from the
+    // list, or from another section, turns to that one.
+    let reading_days = sections::current(shell, tab, &list) == Some(DAY_BY_DAY);
+    if written {
+        let look = |state: &mut JournalState, shell: &mut Shell, ui: &Ui| {
+            state.searching = true;
+            shell.sections.open_section(tab, DAY_BY_DAY);
+            ui.memory_mut(|memory| memory.request_focus(search_id));
+        };
+        if ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
+            look(state, shell, ui);
+        }
+        let lens =
+            egui::Rect::from_min_size(corner + egui::vec2(-34.0, 30.0), egui::vec2(30.0, 30.0));
+        let magnifier = companion_page::face_button(
             ui,
-            &format!("Kept · {} of {MAX_PINNED_ENTRIES}", pinned.len()),
+            lens,
+            egui::Id::new("journal-magnifier"),
+            "Search the journal",
         )
-        .on_hover_text("Moments you pinned. They stay here however long ago they happened.");
-        ui.add_space(6.0);
-        for entry in &pinned {
-            let when = dates::kept(entry.at, offset);
-            moment_card(
-                ui,
-                shell,
-                save,
-                entry,
-                &when,
-                outcome,
-                false,
-                &mut state.pin_spots,
+        .on_hover_text(format!(
+            "Search the journal, or show only some of it ({}F)",
+            journal::shortcut_modifier()
+        ));
+        {
+            let open = reading_days && (state.searching || filtering);
+            let colour = if open || magnifier.hovered() {
+                forest()
+            } else {
+                muted()
+            };
+            let painter = ui.painter();
+            let glass = lens.center() - egui::vec2(3.0, 3.0);
+            painter.circle_stroke(glass, 8.0, egui::Stroke::new(2.5, colour));
+            painter.line_segment(
+                [glass + egui::vec2(6.0, 6.0), glass + egui::vec2(12.0, 12.0)],
+                egui::Stroke::new(3.0, colour),
             );
         }
-        ui.separator();
-        ui.add_space(8.0);
+        if magnifier.clicked() {
+            if reading_days && state.searching {
+                state.searching = false;
+                state.search.clear();
+                state.kind = None;
+                state.filter = None;
+            } else {
+                look(state, shell, ui);
+            }
+        }
     }
+    // Nothing written down yet: the founders on their plate and one line, above whatever the
+    // colony already has to show.
+    if !written && sections::current(shell, tab, &list).is_none() {
+        let local_today = today::today(save, now.to_offset(offset).date(), offset);
+        let mut here = tab;
+        today::TodayState::right_now(ui, shell, save, now, &local_today, &mut here);
+        journal::write(
+            ui,
+            format!(
+                "Day {}. Nothing written down yet; I'll jot things here as they happen.",
+                today::colony_day(save, now)
+            ),
+        );
+        ui.add_space(14.0);
+    }
+    match sections::show(ui, shell, tab, &list) {
+        Some(DAY_BY_DAY) => days(
+            ui, save, state, shell, &reading, outcome, filtering, search_id,
+        ),
+        Some("milestones") => {
+            journal::write(
+                ui,
+                RichText::new(
+                    "Arrivals, friendships and first visits. The journal holds on to these when \
+                     everyday moments roll out.",
+                )
+                .small()
+                .color(muted()),
+            );
+            ui.add_space(6.0);
+            let landmarks = landmarks(save);
+            wide_card(ui, |ui| {
+                for entry in landmarks {
+                    // The date and the moment as one line of type, so they share a baseline and the
+                    // line wraps as a whole in a narrow window.
+                    let mut line = journal::label_job(
+                        &format!("{}   ", dates::on(entry.at, offset)),
+                        journal::label_size(journal::text_scale(ui)),
+                        muted(),
+                    );
+                    let body = ui
+                        .style()
+                        .text_styles
+                        .get(&egui::TextStyle::Body)
+                        .cloned()
+                        .unwrap_or_else(|| egui::FontId::proportional(14.0));
+                    line.append(
+                        &moment_text(save, entry),
+                        0.0,
+                        egui::TextFormat {
+                            font_id: body,
+                            color: ink(),
+                            ..Default::default()
+                        },
+                    );
+                    ui.add(egui::Label::new(line).wrap());
+                }
+            });
+        }
+        Some("kept") => {
+            journal::write(
+                ui,
+                RichText::new("Moments you pinned. They stay here however long ago they happened.")
+                    .small()
+                    .color(muted()),
+            );
+            ui.add_space(6.0);
+            for entry in &kept_moments(save) {
+                let when = dates::kept(entry.at, offset);
+                moment_card(
+                    ui,
+                    shell,
+                    save,
+                    entry,
+                    &when,
+                    outcome,
+                    false,
+                    &mut state.pin_spots,
+                );
+            }
+        }
+        Some(GUEST_BOOK) => guest_book(ui, save, shell, outcome, offset, &mut state.all_visitors),
+        Some("scrapbook") => state.scrapbook(ui, shell, save),
+        Some("souvenirs") => state.souvenirs(ui, save),
+        Some("cups") => state.cups(ui, save),
+        Some("wonders") => state.wonders(ui, save, outcome),
+        _ => {}
+    }
+}
+
+/// The moments day by day, newest first, with the search and the filters over them while they
+/// are out. Kept moments have a section of their own and are not repeated here.
+#[allow(clippy::too_many_arguments)]
+fn days(
+    ui: &mut Ui,
+    save: &SaveFile,
+    state: &mut JournalState,
+    shell: &mut Shell,
+    reading: &today::Reading,
+    outcome: &mut SettingsOutcome,
+    filtering: bool,
+    search_id: egui::Id,
+) {
+    let offset = local_offset();
+    let now = OffsetDateTime::now_utc();
     // Search, then the kinds of moment and the companions the journal actually mentions, so a
     // filter never offers an empty result: out from behind the magnifier while asked for, or
     // while something is being searched or filtered.
@@ -869,12 +1026,11 @@ fn page(
                 }
             } else {
                 ui.strong("Nothing else here yet");
-                ui.label("Every moment the journal holds is already kept above.");
+                ui.label("Every moment the journal holds is among the kept moments.");
             }
         });
         ui.add_space(8.0);
     }
-    let reading = reading.cloned().unwrap_or_default();
     // Day by day, under each day's heading; a day with only one moment folds to the one line,
     // its day written where its time would be.
     let mut days: Vec<(String, Vec<&JournalEntry>)> = Vec::new();
@@ -951,14 +1107,6 @@ fn page(
         .small()
         .color(muted()),
     );
-    ui.add_space(20.0);
-    ui.separator();
-    ui.add_space(14.0);
-    guest_book(ui, save, shell, outcome, offset, &mut state.all_visitors);
-    state.scrapbook(ui, shell, save);
-    state.souvenirs(ui, save);
-    state.cups(ui, save);
-    state.wonders(ui, save, outcome);
 }
 
 impl JournalState {
@@ -973,8 +1121,6 @@ impl JournalState {
         if found.is_empty() {
             return;
         }
-        journal::kicker(ui, &format!("The scrapbook · {} found", found.len()));
-        ui.add_space(6.0);
         // Pasted in like snapshots, a row at a time: each find drawn large over its name, every
         // other one taped, with what it is and who found it when on hover.
         let side = 48.0;
@@ -1029,9 +1175,6 @@ impl JournalState {
                 upload(ui.ctx(), "colony-souvenirs", &formiga_art::souvenir_strip())
             })
             .clone();
-        ui.add_space(14.0);
-        journal::kicker(ui, &format!("Souvenirs · {} from Formiga Hill", kept.len()));
-        ui.add_space(6.0);
         let kinds = Souvenir::ALL.len() as f32;
         for record in kept.iter().rev() {
             let index = Souvenir::ALL
@@ -1082,9 +1225,6 @@ impl JournalState {
             .cup_strip
             .get_or_insert_with(|| upload(ui.ctx(), "colony-cups", &formiga_art::cup_strip()))
             .clone();
-        ui.add_space(14.0);
-        journal::kicker(ui, &format!("Cups · {} from Formiga Battle", kept.len()));
-        ui.add_space(4.0);
         ui.label(RichText::new(battle_standing(&battle.record, kept)).color(muted()));
         ui.add_space(6.0);
         let kinds = BattleKeepsake::ALL.len() as f32;
@@ -1164,15 +1304,6 @@ impl JournalState {
         if found.is_empty() {
             return;
         }
-        ui.add_space(14.0);
-        journal::kicker(
-            ui,
-            &format!(
-                "Wonders · {} of {} found",
-                found.len(),
-                WonderKind::ALL.len()
-            ),
-        );
         ui.small(
             "Now and then something to play on turns up for a little while — a chair, a leaf sled, a \
              fountain — and whoever it turned up for goes straight over to have a go. Put one you \

@@ -466,6 +466,14 @@ impl Harness {
     }
 
     /// The window as it is now, drawn as the review pictures are.
+    /// Turns the Journal to one of its sections, as choosing it from the page's list does.
+    fn journal_section(&mut self, key: &'static str) {
+        self.clubhouse
+            .shell
+            .sections
+            .open_section(SettingsTab::Journal, key);
+    }
+
     fn picture(&mut self) -> image::RgbaImage {
         self.picture_next = true;
         self.frame(Vec::new());
@@ -739,6 +747,169 @@ fn the_restyled_companion_stays_in_view_while_its_choices_scroll() {
     }
 }
 
+/// Opens the studio's restyling choices for the colony's first companion at `width` and
+/// `text_scale`, wherever on the page that width and text size put them.
+fn restyling(width: f32, text_scale: u8) -> Harness {
+    let mut h = Harness::new(SettingsTab::Studio);
+    h.screen = egui::vec2(width, 720.0);
+    configure_style(
+        &h.context,
+        AppearancePreferences {
+            text_scale,
+            ..AppearancePreferences::default()
+        },
+    );
+    for wanted in ["Restyle a companion", "Choose a companion"] {
+        h.frame(Vec::new());
+        // Brought up into the page, so the menu it opens has room under it.
+        for _ in 0..60 {
+            if in_view(&h, wanted).is_some_and(|rect| rect.bottom() < h.screen.y * 0.6) {
+                break;
+            }
+            h.scroll_page(40.0);
+        }
+        h.click(wanted);
+    }
+    let name = h.save.creatures[0].name.clone();
+    h.click(&name);
+    h.frame(Vec::new());
+    h
+}
+
+/// Where `wanted` is written, if it is wholly inside the window.
+fn in_view(h: &Harness, wanted: &str) -> Option<egui::Rect> {
+    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, h.screen);
+    h.labels
+        .iter()
+        .find(|(text, rect)| text == wanted && window.contains_rect(*rect))
+        .map(|(_, rect)| *rect)
+}
+
+/// Scrolls the restyling choices until every one of `wanted` is in view, and says where each is.
+fn bring_into_view(h: &mut Harness, wanted: &[&str], label: &str) -> Vec<egui::Rect> {
+    for _ in 0..120 {
+        let found: Vec<egui::Rect> = wanted.iter().filter_map(|text| in_view(h, text)).collect();
+        if found.len() == wanted.len() {
+            return found;
+        }
+        h.scroll_page(40.0);
+    }
+    panic!("{label}: {wanted:?} were never in view together");
+}
+
+/// "Candy colours" reads on one line in a cell of its own, clear of the choice beside it, at
+/// every width and text size the restyling choices are laid out for: one, two and three to a row.
+#[test]
+fn candy_colours_sits_on_one_line_clear_of_the_choice_beside_it() {
+    let review = std::env::var_os("FORMIGA_UI_REVIEW_DIR").map(std::path::PathBuf::from);
+    for (width, text_scale) in [
+        (1240.0, 100),
+        (1240.0, 150),
+        (940.0, 100),
+        (760.0, 150),
+        (760.0, 200),
+        (560.0, 100),
+    ] {
+        {
+            let label = format!("{width}-{text_scale}");
+            let mut h = restyling(width, text_scale);
+            let found =
+                bring_into_view(&mut h, &["Candy colours", "Coat style", "Marking"], &label);
+            let (candy, heading, marking) = (found[0], found[1], found[2]);
+            if let Some(path) = &review {
+                std::fs::create_dir_all(path).unwrap();
+                h.picture()
+                    .save(path.join(format!("Studio-{label}-restyle-coat-style.png")))
+                    .unwrap();
+            }
+            assert!(
+                candy.height() < heading.height() * 1.5,
+                "{label}: \"Candy colours\" is stacked over {} points, a line being {}",
+                candy.height(),
+                heading.height()
+            );
+            // Beside it on a row of several, or under it on a row of one: never across it.
+            assert!(
+                candy.right() <= marking.left() || candy.bottom() <= marking.top(),
+                "{label}: \"Candy colours\" {candy:?} runs into \"Marking\" {marking:?}"
+            );
+        }
+    }
+}
+
+/// Nothing on the restyling page moves when a choice is given a longer name: every heading stays
+/// exactly where it was and the page grows no wider, with three, two and one choice to a row.
+#[test]
+fn the_restyling_choices_stay_put_whatever_is_chosen() {
+    use formiga_core::forms::Form;
+    let review = std::env::var_os("FORMIGA_UI_REVIEW_DIR").map(std::path::PathBuf::from);
+    // In the order the page has them, so each is reached by scrolling on from the last.
+    let headings = [
+        "Tail",
+        "Odd tail",
+        "Limbs",
+        "On the head",
+        "Chest",
+        "Tail tip",
+        "Coat style",
+        "Marking",
+        "Pattern",
+    ];
+    // The shortest and the longest name each of these choices has. A tapering tail offers a tail
+    // tip either way, so the same choices are on the page and only their names differ.
+    let name = |h: &mut Harness, long: bool| {
+        let draft = h.clubhouse.studio.restyle.draft_mut().expect("a draft");
+        let Form::Companion { recipe } = &mut draft.form else {
+            panic!("a new companion has a recipe");
+        };
+        recipe.archetype = recipe.archetype.max(1);
+        recipe.tail = if long { 3 } else { 2 };
+        recipe.classic.tail = 0;
+        recipe.classic.limbs = if long { 2 } else { 0 };
+        recipe.details.horns = if long { 2 } else { 0 };
+        recipe.details.belly = 0;
+        recipe.details.tip = 0;
+        recipe.marking = if long { 6 } else { 0 };
+        recipe.classic.pattern = if long { 3 } else { 0 };
+        h.frame(Vec::new());
+        h.frame(Vec::new());
+    };
+    let page_right = |h: &Harness| {
+        h.labels
+            .iter()
+            .map(|(_, rect)| rect.right())
+            .fold(0.0, f32::max)
+    };
+    for (width, text_scale) in [(1240.0, 100), (940.0, 100), (760.0, 100), (760.0, 150)] {
+        let label = format!("{width}-{text_scale}");
+        let mut h = restyling(width, text_scale);
+        name(&mut h, false);
+        for heading in headings {
+            let was = bring_into_view(&mut h, &[heading], &label)[0];
+            let (before, widest) = (review.as_ref().map(|_| h.picture()), page_right(&h));
+            name(&mut h, true);
+            if let (Some(path), Some(before)) = (&review, before) {
+                std::fs::create_dir_all(path).unwrap();
+                let file = |names: &str| {
+                    path.join(format!("Studio-{label}-restyle-{heading}-{names}.png"))
+                };
+                before.save(file("short")).unwrap();
+                h.picture().save(file("long")).unwrap();
+            }
+            assert_eq!(
+                in_view(&h, heading),
+                Some(was),
+                "{label}: \"{heading}\" moved when longer names were chosen"
+            );
+            assert!(
+                page_right(&h) <= widest.max(h.screen.x),
+                "{label}: the page grew wider at \"{heading}\""
+            );
+            name(&mut h, false);
+        }
+    }
+}
+
 #[test]
 fn studio_restyles_a_companion_and_lets_go_of_it_off_the_page() {
     let mut h = Harness::new(SettingsTab::Studio);
@@ -948,8 +1119,11 @@ fn a_kept_moment_outlives_the_journal_entry_it_was_taken_from() {
         "the rolling journal has moved on past the kept moment"
     );
     assert_eq!(h.save.companion.pins.len(), 1, "but the pin is still held");
-    // The page still shows it, in the words the journal would have used.
+    // The page still shows it among the kept moments, in the words the journal would have used.
     let wanted = clubhouse::moment_text(&h.save, &first);
+    h.frame(Vec::new());
+    assert!(shown(&h, "Kept moments"), "the list has a line for them");
+    h.click("Kept moments");
     h.frame(Vec::new());
     assert!(
         h.labels.iter().any(|(text, _)| *text == wanted),
@@ -2609,13 +2783,21 @@ fn the_journal_is_searched_filtered_and_cleared() {
     }
     h.frame(Vec::new());
     h.frame(Vec::new());
-    assert!(shown(&h, "MILESTONES"));
+    // The page opens at its list, and nothing is written out until a section is chosen.
+    assert!(shown(&h, "Day by day"));
+    assert!(shown(&h, "Milestones"));
     let dance = "The colony shared a dance";
-    assert!(shown(&h, dance));
-    // The search and the filters wait behind the magnifier, and ⌘F brings them out.
+    assert!(!shown(&h, dance));
+    // The search and the filters wait behind the magnifier, and ⌘F brings them out where the
+    // journal is written day by day, from wherever on the page it is pressed.
     assert!(!shown(&h, "Every kind"));
     h.frame(key(egui::Key::F, egui::Modifiers::COMMAND));
     h.frame(Vec::new());
+    assert_eq!(
+        h.clubhouse.shell.sections.open(SettingsTab::Journal),
+        Some(clubhouse::journal_page::DAY_BY_DAY)
+    );
+    assert!(shown(&h, dance));
     assert!(shown(&h, "Every kind"));
     assert!(h.clubhouse.journal.searching);
     h.clubhouse.journal.search = "treasure".into();
@@ -2654,7 +2836,13 @@ fn an_empty_journal_and_guest_book_explain_themselves() {
         h.labels.iter().map(|x| &x.0).collect::<Vec<_>>()
     );
     assert!(shown(&h, "RIGHT NOW"), "the colony on its plate");
-    for empty in ["THE GUEST BOOK", "No visitors yet", "Nothing found yet"] {
+    for empty in [
+        "The guest book",
+        "The scrapbook",
+        "Day by day",
+        "No visitors yet",
+        "Nothing found yet",
+    ] {
         assert!(!shown(&h, empty), "{empty} on an empty journal");
     }
 }
@@ -2793,7 +2981,7 @@ fn souvenirs_appear_in_the_journal_only_once_one_has_come_home() {
     h.save.visitors = VisitorState::default();
     h.frame(Vec::new());
     h.frame(Vec::new());
-    assert!(!shown_starting(&h, "SOUVENIRS"));
+    assert!(!shown(&h, "Souvenirs"));
     let textures = h.clubhouse.texture_ids().len();
     let at = h.save.created_at_utc + time::Duration::days(2);
     h.save.trips.souvenirs = vec![
@@ -2808,7 +2996,9 @@ fn souvenirs_appear_in_the_journal_only_once_one_has_come_home() {
     ];
     h.frame(Vec::new());
     h.frame(Vec::new());
-    assert!(shown(&h, "SOUVENIRS · 2 FROM FORMIGA HILL"));
+    assert!(shown(&h, "2 from Formiga Hill"));
+    h.click("Souvenirs");
+    h.frame(Vec::new());
     let top = |name: &str| {
         h.labels
             .iter()
@@ -2844,7 +3034,7 @@ fn battle_cups_appear_in_the_journal_only_once_one_has_come_home() {
     h.save.visitors = VisitorState::default();
     h.frame(Vec::new());
     h.frame(Vec::new());
-    assert!(!shown_starting(&h, "CUPS"));
+    assert!(!shown(&h, "Cups"));
     let textures = h.clubhouse.texture_ids().len();
     let at = h.save.created_at_utc + time::Duration::days(2);
     h.save.battle.keepsakes = vec![
@@ -2860,7 +3050,9 @@ fn battle_cups_appear_in_the_journal_only_once_one_has_come_home() {
     h.save.battle.record.circuit_points = 15;
     h.frame(Vec::new());
     h.frame(Vec::new());
-    assert!(shown(&h, "CUPS · 2 FROM FORMIGA BATTLE"));
+    assert!(shown(&h, "2 from Formiga Battle"));
+    h.click("Cups");
+    h.frame(Vec::new());
     assert!(shown(&h, "1 cup won · 15 circuit points"));
     let top = |h: &Harness, name: &str| {
         h.labels
@@ -2934,6 +3126,7 @@ fn the_guest_book_remembers_how_often_a_visitor_has_come() {
         ..again.clone()
     });
     // The latest few are shown under the book's heading, and the rest when asked for.
+    h.journal_section("guests");
     h.frame(Vec::new());
     assert!(shown(
         &h,
@@ -3398,12 +3591,152 @@ fn snacks_and_toys_can_be_offered_from_the_profile_by_keyboard() {
     );
 }
 
+/// Every section the Journal can have, by what the page calls it and the name on its line.
+const JOURNAL_SECTIONS: [(&str, &str); 8] = [
+    (clubhouse::journal_page::DAY_BY_DAY, "Day by day"),
+    ("milestones", "Milestones"),
+    ("kept", "Kept moments"),
+    ("guests", "The guest book"),
+    ("scrapbook", "The scrapbook"),
+    ("souvenirs", "Souvenirs"),
+    ("cups", "Cups"),
+    ("wonders", "Wonders"),
+];
+
+/// The Journal opens at a list of what it holds, short enough to read without scrolling, and
+/// each line opens a page with that section alone on it; the corner at its foot leads back to
+/// the list. A section with nothing in it has no line.
+#[test]
+fn the_journal_opens_at_its_list_and_each_section_has_a_page() {
+    use formiga_core::{BattleKeepsake, BattleKeepsakeRecord};
+    let review = std::env::var_os("FORMIGA_UI_REVIEW_DIR").map(std::path::PathBuf::from);
+    for (width, text_scale) in [(940.0, 100), (760.0, 150)] {
+        // A colony with something in every section: the review colony has had visitors.
+        let mut save = Harness::new(SettingsTab::Journal).save;
+        assert!(!save.visitors.guest_book.is_empty());
+        let at = save.created_at_utc + time::Duration::days(2);
+        let first = save.companion.journal[0].clone();
+        assert!(save.companion.pin(&first));
+        if save.companion.scrapbook.is_empty() {
+            let variant = (0..=u8::MAX)
+                .find(|variant| trinket_info(*variant).is_some())
+                .unwrap();
+            save.companion.scrapbook.push(ScrapbookRecord {
+                variant,
+                first_at: at,
+                finder: None,
+                finder_name: "Mallow".into(),
+            });
+        }
+        save.trips.souvenirs = vec![SouvenirRecord {
+            souvenir: Souvenir::PicnicRibbon,
+            brought_home_at_utc: at,
+        }];
+        save.battle.keepsakes = vec![BattleKeepsakeRecord {
+            keepsake: BattleKeepsake::BackyardCupTrophy,
+            earned_at_utc: at,
+        }];
+        save.companion.wonders.push(formiga_core::WonderRecord {
+            kind: WonderKind::Chair,
+            first_at: at,
+            finder: None,
+            finder_name: "Mallow".into(),
+            goes: 1,
+        });
+        let mut h = Harness::over(SettingsTab::Journal, save);
+        h.screen = egui::vec2(width, 720.0);
+        configure_style(
+            &h.context,
+            AppearancePreferences {
+                text_scale,
+                ..AppearancePreferences::default()
+            },
+        );
+        let picture = |h: &mut Harness, name: &str| {
+            if let Some(path) = &review {
+                std::fs::create_dir_all(path).unwrap();
+                h.picture()
+                    .save(path.join(format!("Journal-{width}-{text_scale}-{name}.png")))
+                    .unwrap();
+            }
+        };
+        h.frame(Vec::new());
+        h.frame(Vec::new());
+        picture(&mut h, "list");
+        // Every section this colony has is a line on the list.
+        for (_, title) in JOURNAL_SECTIONS {
+            let mut reached = shown(&h, title);
+            for _ in 0..12 {
+                if reached {
+                    break;
+                }
+                h.scroll_page(60.0);
+                reached = shown(&h, title);
+            }
+            assert!(reached, "{width}: {title} is on the list");
+        }
+        for (key, title) in JOURNAL_SECTIONS {
+            h.clubhouse.shell.sections.close(SettingsTab::Journal);
+            h.frame(Vec::new());
+            // The list comes back where it was left, which may be past this line.
+            h.scroll_page(-4000.0);
+            // Clear of the page's foot, where a line is still half under the footer.
+            for _ in 0..24 {
+                if in_view(&h, title).is_some_and(|rect| rect.bottom() < h.screen.y * 0.8) {
+                    break;
+                }
+                h.scroll_page(40.0);
+            }
+            h.click(title);
+            h.frame(Vec::new());
+            assert_eq!(
+                h.clubhouse.shell.sections.open(SettingsTab::Journal),
+                Some(key),
+                "{width}: {title} opens its page"
+            );
+            picture(&mut h, key);
+            // Its page is that section alone: no other section's line is on it.
+            for (other, name) in JOURNAL_SECTIONS {
+                if other != key {
+                    assert!(
+                        !h.labels.iter().any(|(text, _)| text == name),
+                        "{width}: {name} is written on the page for {title}"
+                    );
+                }
+            }
+            assert!(
+                shown(&h, "\u{2039} Journal"),
+                "{width}: {title} has the corner back to the list"
+            );
+        }
+        // Back to the list from the keyboard.
+        h.frame(key(egui::Key::Escape, egui::Modifiers::NONE));
+        h.frame(Vec::new());
+        assert_eq!(h.clubhouse.shell.sections.open(SettingsTab::Journal), None);
+        assert!(
+            JOURNAL_SECTIONS.iter().any(|(_, title)| shown(&h, title)),
+            "{width}: the list is back"
+        );
+    }
+    // A section with nothing in it has no line.
+    let mut h = Harness::new(SettingsTab::Journal);
+    h.save.trips.souvenirs.clear();
+    h.save.battle.keepsakes.clear();
+    h.save.companion.wonders.clear();
+    h.frame(Vec::new());
+    h.frame(Vec::new());
+    for missing in ["Souvenirs", "Cups", "Wonders"] {
+        assert!(!shown(&h, missing), "{missing} has nothing to show");
+    }
+}
+
 /// A wonder the colony has found is put out on the desktop from the journal and put away again,
 /// and no more than three can be out.
 #[test]
 fn wonders_are_put_out_and_put_away_from_the_journal() {
     let mut h = Harness::new(SettingsTab::Journal);
     h.screen = egui::vec2(940.0, 4000.0);
+    h.journal_section("wonders");
     let now = h.save.maximum_seen_utc;
     let found = [
         WonderKind::Chair,
@@ -3728,12 +4061,26 @@ fn every_date_on_the_journal_is_written_one_way() {
             .windows(10)
             .any(|w| w[4] == b'-' && w[7] == b'-' && w[..4].iter().all(u8::is_ascii_digit))
     };
-    let dated: Vec<&String> = h
-        .labels
-        .iter()
-        .map(|(text, _)| text)
-        .filter(|text| iso(text))
-        .collect();
+    // On its list, and on the page of every section it has.
+    let mut dated: Vec<String> = Vec::new();
+    let mut read = 0;
+    for key in std::iter::once(None).chain(JOURNAL_SECTIONS.iter().map(|(key, _)| Some(*key))) {
+        match key {
+            Some(key) => h.journal_section(key),
+            None => h.clubhouse.shell.sections.close(SettingsTab::Journal),
+        }
+        h.frame(Vec::new());
+        h.frame(Vec::new());
+        read += h.labels.len();
+        dated.extend(
+            h.labels
+                .iter()
+                .map(|(text, _)| text)
+                .filter(|text| iso(text))
+                .cloned(),
+        );
+    }
+    assert!(read > 200, "the sections were read: {read} lines");
     assert!(dated.is_empty(), "{dated:?}");
 }
 
@@ -4027,6 +4374,7 @@ fn the_journal_reopens_where_it_was_left() {
     let mut h = Harness::over(SettingsTab::Journal, aged_fixture(110));
     h.screen = egui::vec2(940.0, 720.0);
     h.frame(Vec::new());
+    h.click("Day by day");
     h.frame(Vec::new());
     h.scroll_page(300.0);
     let first = |h: &Harness| {
@@ -4055,6 +4403,7 @@ fn the_journal_reads_as_a_diary() {
     let save = aged_fixture(110);
     let mut h = Harness::over(SettingsTab::Journal, save);
     h.screen = egui::vec2(940.0, 4000.0);
+    h.journal_section(clubhouse::journal_page::DAY_BY_DAY);
     h.frame(Vec::new());
     h.frame(Vec::new());
     let texts: Vec<&String> = h.labels.iter().map(|(t, _)| t).collect();
@@ -4081,6 +4430,7 @@ fn the_journal_reads_as_a_diary() {
         },
     );
     h.screen = egui::vec2(760.0, 4000.0);
+    h.journal_section(clubhouse::journal_page::DAY_BY_DAY);
     h.frame(Vec::new());
     h.frame(Vec::new());
     let line = "The colony took the train to Formiga Hill and came home";
@@ -4110,13 +4460,18 @@ fn the_journal_has_pictures_taped_in() {
     let mut h = Harness::over(SettingsTab::Journal, save);
     h.screen = egui::vec2(940.0, 4000.0);
     h.frame(Vec::new());
+    assert!(shown(&h, "The scrapbook"));
+    assert!(shown(&h, "2 found"));
+    h.click("The scrapbook");
+    h.frame(Vec::new());
+    h.journal_section(clubhouse::journal_page::DAY_BY_DAY);
+    h.frame(Vec::new());
     h.frame(Vec::new());
     let written = h.labels.iter().filter(|(t, _)| *t == caption).count();
     assert!(
         written >= 2,
         "the moment and its picture's caption: {written}"
     );
-    assert!(shown(&h, "THE SCRAPBOOK · 2 FOUND"));
     let before = h.artwork_bytes();
     h.clubhouse.release_images();
     assert!(h.clubhouse.texture_ids().is_empty());

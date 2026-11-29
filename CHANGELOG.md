@@ -50,6 +50,12 @@ follows its temperaments: two of the four grown colonies, all of one easy-going 
 - `formiga-tools feelings-sheet` draws every way a feeling shows, with a colony's own companions
   given `--colony`, and `formiga-tools bonds-watch` lives colonies for some days and writes down
   how every pair stands.
+- A magic fruit can be held out to a companion from its right-click menu, beside the snack and
+  the toy. It is the companion's to take or leave; taken, it is eaten as the star fruit a
+  companion finds for itself is, and the spell that follows is whichever its temperament leans
+  to. It can be held out only where a spell could be kept: out on the desktop, to one of the
+  colony's own who is not under a spell already, one fruit at a time. Otherwise the cell says
+  "not now". The fruit that ripens by itself every few days ripens as it always did.
 
 ### Changed
 
@@ -72,6 +78,24 @@ follows its temperaments: two of the four grown colonies, all of one easy-going 
   polite. A one-sided feeling is worded from the side that has it, and the Colony page names that
   one first. "Playmates" is no longer the word for every pair that has played two dozen games.
 - Taking somebody's toy no longer costs the pair any affinity; only a touchy companion minds it.
+- The Journal opens at a list of what it holds instead of one long page: day by day, milestones,
+  kept moments, the guest book, the scrapbook, souvenirs, cups and wonders, each with how much is
+  in it and each opening a page of its own, with the page's corner or Escape leading back. A
+  section with nothing in it yet is not listed. Searching the journal, from the magnifier or
+  with the keyboard, turns to the days from anywhere on the page, and a visitor's "profile"
+  opens the guest book.
+- The journal no longer says where a new look was made: a companion "has a new look", and its
+  own page says it "got a new look", without naming Formiga Farm. A sculpted form's note on the
+  restyling page says what it keeps rather than where to reshape it.
+
+### Fixed
+
+- The restyling choices in the creature studio stay where they are whatever is chosen. Every
+  choice now has a cell of one fixed width, the same in every section, so picking an option with
+  a longer name no longer widens its menu and pushes the choices beside and below it about, and
+  "Candy colours" no longer wraps onto several lines and runs into "Marking" where the page is
+  wide enough for three choices to a row. Sliders and the companion picker fill the same width.
+
 
 ## [0.69.1] - 2026-11-27
 

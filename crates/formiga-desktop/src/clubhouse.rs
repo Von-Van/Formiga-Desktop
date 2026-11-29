@@ -530,8 +530,8 @@ pub fn moment_text(save: &SaveFile, entry: &JournalEntry) -> String {
             Some(keeper) => format!("You spent a while inside {}'s house", keeper.name),
             None => "You spent a while inside a house in the village".to_owned(),
         },
-        // Nor anything Formiga Farm sent: only that a companion has a new look.
-        JournalMoment::NewLook => format!("{name} has a new look, shaped in Formiga Farm"),
+        // Nor where a new look was made: only that a companion has one.
+        JournalMoment::NewLook => format!("{name} has a new look"),
         // Formiga Battle's own line for a match, as it wrote it: the team and the match are
         // Battle's to name. It is one line of plain text, checked when it came and again whenever
         // the colony is read, and it reads as every other moment does, without a full stop.

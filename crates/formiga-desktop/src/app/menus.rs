@@ -287,8 +287,8 @@ impl FormigaApp {
     }
 
     /// Act on a menu choice. Choosing Moment opens or closes the strip of moments beside the menu,
-    /// and the menu stays. So does a snack or a toy the companion cannot take just now, which
-    /// says "not now" under it. Anything else closes it: the simulation answers with its own
+    /// and the menu stays. So does a snack, a toy or a magic fruit the companion cannot take just
+    /// now, which says "not now" under it. Anything else closes it: the simulation answers with its own
     /// thought bubbles, including when a creature is busy and politely declines.
     pub(super) fn choose_menu_item(&mut self, event_loop: &ActiveEventLoop, icon: MenuIcon) {
         if icon == MenuIcon::Moment {
@@ -316,12 +316,14 @@ impl FormigaApp {
             }
             return;
         }
-        if target != MenuTarget::House && matches!(icon, MenuIcon::Snack | MenuIcon::Toy) {
+        if target != MenuTarget::House
+            && matches!(icon, MenuIcon::Snack | MenuIcon::Toy | MenuIcon::MagicFruit)
+        {
             let desktop = self.snapshot();
-            let command = if icon == MenuIcon::Snack {
-                WorldCommand::OfferSnack { creature_id }
-            } else {
-                WorldCommand::OfferToy { creature_id }
+            let command = match icon {
+                MenuIcon::Snack => WorldCommand::OfferSnack { creature_id },
+                MenuIcon::Toy => WorldCommand::OfferToy { creature_id },
+                _ => WorldCommand::OfferMagicFruit { creature_id },
             };
             let offered = self
                 .world
@@ -379,6 +381,7 @@ impl FormigaApp {
             | MenuIcon::Inside
             | MenuIcon::Snack
             | MenuIcon::Toy
+            | MenuIcon::MagicFruit
             | MenuIcon::Play
             | MenuIcon::Move
             | MenuIcon::PutAway => {}

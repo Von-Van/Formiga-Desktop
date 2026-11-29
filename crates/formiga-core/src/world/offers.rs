@@ -60,6 +60,18 @@ impl World {
         self.hold_out(creature_id, OfferKind::Toy, desktop)
     }
 
+    /// Hold out a magic fruit to one of the colony's own companions. It can be held out only
+    /// where a spell could be cast and kept (`World::magic_fruit_can_be_given`); taken, it is
+    /// eaten as the fruit a companion finds for itself is, and the spell follows the same way.
+    pub(super) fn offer_magic_fruit(
+        &mut self,
+        creature_id: CreatureId,
+        desktop: &DesktopSnapshot,
+    ) -> bool {
+        self.magic_fruit_can_be_given(creature_id)
+            && self.hold_out(creature_id, OfferKind::MagicFruit, desktop)
+    }
+
     /// Whether anyone is still enjoying something they were given. A colony ritual waits for that
     /// rather than calling the creature away from it mid-mouthful.
     pub(super) fn offer_response_active(&self) -> bool {
@@ -110,7 +122,10 @@ impl World {
                 memory.pending = None;
             }
             // The moment may have passed while it was thinking. Then there is no answer to give.
-            if !self.offer_can_be_made(creature_id) {
+            if !self.offer_can_be_made(creature_id)
+                || (pending.kind == OfferKind::MagicFruit
+                    && !self.magic_fruit_can_be_given(creature_id))
+            {
                 continue;
             }
             self.deliver(creature_id, pending.kind, pending.answer, desktop);
@@ -250,7 +265,8 @@ impl World {
         let recently = |at: Option<OffsetDateTime>, window: i64| {
             at.is_some_and(|at| now - at < Duration::seconds(window))
         };
-        // Just had one, or in the middle of one. Politely, no.
+        // Just had one, or in the middle of one. Politely, no. A magic fruit is not a meal: one
+        // that has just eaten still has room for it.
         match kind {
             OfferKind::Snack
                 if creature.state.action == ActionKind::Eat
@@ -278,6 +294,13 @@ impl World {
                     + drives.arousal * 0.10
                     - (1.0 - drives.energy) * 0.25
             }
+            // Something glowing is worth a look whether or not it is hungry, to a curious one
+            // most of all.
+            OfferKind::MagicFruit => {
+                0.45 + (1.0 - drives.energy) * 0.50
+                    + personality.curiosity * 0.45
+                    + drives.boredom * 0.10
+            }
         };
         // How it has been treated: the learned tendencies, plus the handling it remembers.
         let handled = (creature.memory.times_petted.min(OFFERS.remembered_handling) as f32
@@ -296,8 +319,8 @@ impl World {
         let traits = creature.traits();
         let has = |any: &[Trait]| traits.iter().any(|t| any.contains(t));
         let character = match kind {
-            OfferKind::Snack if has(&[Trait::FoodMotivated]) => 0.6,
-            OfferKind::Snack if has(&[Trait::Picky]) => -0.35,
+            OfferKind::Snack | OfferKind::MagicFruit if has(&[Trait::FoodMotivated]) => 0.6,
+            OfferKind::Snack | OfferKind::MagicFruit if has(&[Trait::Picky]) => -0.35,
             _ => 0.0,
         } + if has(&[Trait::Suspicious, Trait::Wary]) {
             -0.2
@@ -310,7 +333,14 @@ impl World {
 
         let mut rng = SeedStream::new(creature.behavior_seed).rng(
             "offer",
-            u64::from(memory.offers) * 2 + u64::from(kind == OfferKind::Toy),
+            // A magic fruit rolls far from the snack and the toy of the same offer, so adding
+            // it left every roll those two ever made where it was.
+            u64::from(memory.offers) * 2
+                + match kind {
+                    OfferKind::Snack => 0,
+                    OfferKind::Toy => 1,
+                    OfferKind::MagicFruit => 1 << 40,
+                },
         );
         if rng.random::<f32>() < chance {
             Answer::Accept
@@ -340,6 +370,8 @@ impl World {
                 let (action, icon) = match kind {
                     OfferKind::Snack => (ActionKind::Eat, BubbleIcon::Snack),
                     OfferKind::Toy => (ActionKind::SoloPlay, BubbleIcon::Toy),
+                    // The start a companion gives at a star fruit it finds for itself.
+                    OfferKind::MagicFruit => (ActionKind::Eat, BubbleIcon::Surprise),
                 };
                 let seconds = {
                     let mut rng = SeedStream::new(self.save.colony_seed).rng(
@@ -350,6 +382,9 @@ impl World {
                 };
                 if !self.begin_offer_clip(creature_id, kind, action, seconds, desktop) {
                     return;
+                }
+                if kind == OfferKind::MagicFruit {
+                    self.give_magic_fruit(creature_id, seconds);
                 }
                 self.show_bubble(creature_id, icon);
                 self.record_offer(creature_id, kind, true);
@@ -382,7 +417,7 @@ impl World {
             self.bond_plans.remove(&creature_id);
         }
         let reduce_motion = self.save.settings.reduce_motion;
-        let cursor = (desktop.cursor.available && kind == OfferKind::Snack && !reduce_motion)
+        let cursor = (desktop.cursor.available && kind != OfferKind::Toy && !reduce_motion)
             .then_some(desktop.cursor.position);
         let slept_for = self
             .offer_subject(creature_id)
@@ -474,7 +509,7 @@ impl World {
         let memory = self.offers.entry(creature_id).or_default();
         if accepted {
             match kind {
-                OfferKind::Snack => memory.fed_utc = Some(now),
+                OfferKind::Snack | OfferKind::MagicFruit => memory.fed_utc = Some(now),
                 OfferKind::Toy => memory.played_utc = Some(now),
             }
         }

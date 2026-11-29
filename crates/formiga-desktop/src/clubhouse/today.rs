@@ -1062,6 +1062,9 @@ impl TodayState {
                 ui.horizontal_wrapped(|ui| {
                     if ui.button("Read all about it ›").clicked() {
                         *tab = SettingsTab::Journal;
+                        shell
+                            .sections
+                            .open_section(SettingsTab::Journal, journal_page::DAY_BY_DAY);
                     }
                     if let Some(first) = moment_faces(save, entry).first()
                         && ui.button(format!("{}'s page ›", first.name)).clicked()
