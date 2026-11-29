@@ -1244,6 +1244,26 @@ something to make up is written in the journal (`JournalMoment::MadeUp`). Invita
 taken up less readily by one cross with whoever asked, except that rivals — a playful pair cross
 with each other both ways — take up a contest more readily than anyone.
 
+`world/bond_moments.rs` is what a bond looks like with a third companion about, and when two meet
+again; it runs once a tick after the feelings, out on the desktop only. `experience.rs` hands it
+every `BondInteraction` as it is recorded (`BondMoments::notice`), and it keeps how long each pair
+has been apart (runtime only, counted while the colony is out and visible). A prank, a fright or
+a taken toy that was minded (`BondMoments::robbed`, where `Cue::Robbed` is raised) brings in the fondest friend of the one upset who is standing by and free (affinity
+at least `FOND`, within five creature widths): a Guardian, a feisty one or a bold and fairly
+feisty one, unless it is itself shy of the culprit, plays `BeatKind::StandUp` at the culprit and
+is two to five points crosser with them; anyone else plays `BeatKind::Comfort` at its friend, whose
+wariness of the culprit eases by four. Either is recorded between the two friends as the concern
+`ConcernedAfterToss` already is. A game between two brings a `Huff` and an `Envied` from a
+jealous onlooker (`antics::is_jealous`) whose best friend is one of them and who is not fond of
+the other. Best friends with nothing between them who meet after five minutes apart both play
+`BeatKind::Reunion`, recorded as a greeting; a pair standing as `Standing::Rivals` who meet after
+a minute and a half usually both play `BeatKind::SquareUp`, which records nothing. A meeting that
+finds either busy keeps its count until both are free. `feelings.rs` plays `BeatKind::Forgive` on
+the one sought out when a making-up is accepted. The five beats are sequences of poses the atlas
+already has (`renderer/beats.rs`): Watch then Stomp, Reach then Tend, Cheer then Bop, Strut then
+Crouch, Huff then Cheer. `world/tests/bond_moments.rs` covers each, and
+`formiga-tools feelings-sheet --moments` draws them.
+
 The notebook says how each pair stands in one word, from one side
 (`clubhouse::story::friend_word`): what is between them first — keep apart, rivals, shy of or
 cross with (and, on the other's page, shies away or in a huff), squabbles — and then how close
