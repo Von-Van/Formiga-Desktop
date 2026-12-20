@@ -68,13 +68,23 @@ fn a_planned_drop_tucks_or_banks_and_always_finds_its_mark() {
         let target = Point { x: 500.0, y: 846.0 };
         let journey = flight::roaming_drop(c, 1, target, reduced);
         c.state.action = journey.initial_action();
+        let WindowJourney::Hop(hop) = &journey else {
+            unreachable!()
+        };
+        let expected = if reduced {
+            hop.duration
+        } else {
+            HOP_GATHER_SECS + hop.duration / 0.8
+        };
         world.window_journeys.insert(c.id, journey);
+        let mut elapsed = 0.0;
         let mut farthest = 0.0_f32;
         let mut moves = Vec::new();
         let mut last_y = 470.0;
         for _ in 0..80 {
             world.tick(now, 0.05, &desktop);
             let state = &world.save.creatures[0].state;
+            elapsed += 0.05;
             assert!(state.position.y >= last_y);
             last_y = state.position.y;
             farthest = farthest.max((state.position.x - target.x).abs());
@@ -86,6 +96,7 @@ fn a_planned_drop_tucks_or_banks_and_always_finds_its_mark() {
         let state = &world.save.creatures[0].state;
         assert_eq!(state.position, target);
         assert!(state.presence.air.is_none());
+        assert!((elapsed - expected).abs() <= 0.051);
         assert_eq!(farthest > 65.0, wings && !reduced);
         if reduced {
             assert!(moves.is_empty());
@@ -320,4 +331,45 @@ fn short_throws_and_accidents_dont_spend_a_controlled_move() {
             ));
         }
     }
+}
+
+#[test]
+fn a_throw_rises_at_full_speed_then_falls_at_four_fifths_speed() {
+    let (mut world, desktop, _) = ready();
+    let c = &mut world.save.creatures[0];
+    c.state.velocity.y = -240.0;
+    let mut toss = TossState {
+        flight: TossFlight::Throw,
+        elapsed: 0.0,
+        last_safe_position: c.state.position,
+        last_safe_surface: c.state.surface.clone(),
+    };
+    let mut repertoire = flight::Repertoire::default();
+    for tick in 1..=14 {
+        assert!(
+            advance_toss(
+                c,
+                &mut toss,
+                0.05,
+                &desktop,
+                &world.save.settings,
+                &mut repertoire
+            )
+            .is_none()
+        );
+        // Four full ticks to the apex, then ten ticks covering 0.4 flight seconds.
+        let expected = if tick <= 4 {
+            tick as f32 * 0.05
+        } else {
+            0.2 + (tick - 4) as f32 * 0.04
+        };
+        assert!((toss.elapsed - expected).abs() < 1e-5);
+        if tick == 4 {
+            assert_eq!(c.state.velocity.y, 0.0);
+            assert_eq!(c.state.position.y, 452.0);
+        }
+    }
+    assert!((c.state.position.y - (452.0 + 48.0 * 0.04 * 55.0)).abs() < 0.001);
+    // A tick straddling the apex slows just its descending half.
+    assert!((flight::fall_step(0.05, 0.025) - 0.045).abs() < 1e-6);
 }

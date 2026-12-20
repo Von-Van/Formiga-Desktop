@@ -209,14 +209,19 @@ fn home_descent_is_continuous_and_finishes_if_house_disappears() {
         let creature = &world.save.creatures[0];
         assert_eq!(creature.state.action, ActionKind::Landing);
         assert!(creature.state.position.y > start.y);
-        assert!(creature.state.position.distance(start) <= 9.01);
+        // 180 points per second at 80% speed, for one 50 ms tick.
+        assert!((creature.state.position.distance(start) - 7.2).abs() < 0.01);
         assert_eq!(creature.state.position.x, start.x);
         if dismiss_during_descent {
             world.dismiss_home(created, true);
         }
-        for _ in 0..55 {
+        for _ in 0..60 {
             world.tick(created, 0.05, &desktop);
         }
+        // Both paths reach the same last airborne frame, even if the
+        // house was dismissed as soon as the descent began.
+        assert!((world.save.creatures[0].state.position.y - 839.2).abs() < 0.01);
+        world.tick(created, 0.05, &desktop);
         assert_eq!(world.save.creatures[0].state.position.y, 846.0);
         assert_eq!(
             world.save.creatures[0].state.surface.kind,

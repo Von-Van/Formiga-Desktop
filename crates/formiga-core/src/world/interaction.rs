@@ -652,16 +652,19 @@ fn flight_time(
     const STEP: f32 = 0.05;
     let mut point = creature.state.position;
     let mut velocity = creature.state.velocity;
-    for tick in 1..=20 {
-        accelerate(&mut velocity, STEP);
+    let mut elapsed = 0.0;
+    while elapsed < 1.0 {
+        let dt = flight::fall_step(STEP, -velocity.y / TOSS_GRAVITY);
+        elapsed += dt;
+        accelerate(&mut velocity, dt);
         let next = Point {
-            x: point.x + velocity.x * STEP,
-            y: point.y + velocity.y * STEP,
+            x: point.x + velocity.x * dt,
+            y: point.y + velocity.y * dt,
         };
         if find_swept_support(point, next, desktop, policy, window_ledges, scale).is_some()
             || !desktop.monitors.iter().any(|m| m.bounds.contains(next))
         {
-            return tick as f32 * STEP;
+            return elapsed.min(1.0);
         }
         point = next;
     }
@@ -684,6 +687,7 @@ pub(super) fn advance_toss(
     let policy = &settings.habitat;
     let window_ledges = settings.window_ledges;
     let display_scale = settings.display_scale;
+    let dt = flight::fall_step(dt, -creature.state.velocity.y / TOSS_GRAVITY);
     let launching = toss.elapsed == 0.0 && dt > 0.0;
     toss.elapsed += dt;
     if settings.reduce_motion || toss.elapsed >= TOSS_MAX_DURATION {

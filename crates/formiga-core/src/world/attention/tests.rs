@@ -528,8 +528,23 @@ fn a_vanished_support_gasps_once_and_then_only_looks_around() {
     start(&mut world, &mut desktop, now);
     desktop.windows.clear();
     let mut poses = Poses::default();
-    play_out(&mut world, &mut desktop, now, 11..58, &mut poses);
     let searcher = world.save.creatures[0].id;
+    // Time the reaction from its first gasp after touchdown. The flight
+    // length depends on how the rider comes down from the missing ledge.
+    let first = (11..80)
+        .find(|step| {
+            play_out(&mut world, &mut desktop, now, *step..*step + 1, &mut poses);
+            poses.ticks(searcher, Gesture::Gasp) > 0
+        })
+        .expect("the rider gasps after landing");
+    assert!(!world.tosses.contains_key(&searcher));
+    play_out(
+        &mut world,
+        &mut desktop,
+        now,
+        first + 1..first + 21,
+        &mut poses,
+    );
     assert_eq!(poses.by(searcher), [Gesture::Gasp], "{poses:?}");
     assert!(
         poses.ticks(searcher, Gesture::Gasp) <= 12,

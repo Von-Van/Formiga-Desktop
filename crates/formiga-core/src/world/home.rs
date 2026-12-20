@@ -591,6 +591,16 @@ impl Stroll<'_> {
         let x = outward(self.settled.x, front_low, front_high, step)
             .find(clear)
             .or_else(|| outward(self.settled.x, low, high, step).find(clear))
+            // A slower arrival can leave only a reserved place free. Wait
+            // there rather than covering a face. The joined check above
+            // makes the waiter move on when the resident returns.
+            .or_else(|| {
+                outward(self.settled.x, low, high, step).find(|x| {
+                    !self.occupied.iter().chain(self.taken).any(|(id, at)| {
+                        *id != creature.id && spacing::closer_than(at.x - x, self.clear)
+                    })
+                })
+            })
             .unwrap_or_else(|| {
                 outward(self.settled.x, low, high, step).fold(
                     creature.state.position.x,
@@ -2212,7 +2222,7 @@ impl World {
                 );
                 return None;
             }
-            let step = journey.advance(dt);
+            let step = journey.advance_with_fall_speed(dt, !self.save.settings.reduce_motion);
             creature.state.position = step.position;
             if step.complete {
                 creature.state.surface = journey.surface().clone();

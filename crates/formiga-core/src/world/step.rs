@@ -207,10 +207,11 @@ impl World {
                     .get_mut(&creature.id)
                     .expect("validated journey exists");
                 journey.set_steady(self.save.settings.reduce_motion);
-                let mut step = journey.advance(dt);
+                let free =
+                    !self.save.settings.reduce_motion && !self.attention.has_plan(creature.id);
+                let mut step = journey.advance_with_fall_speed(dt, free);
                 if let WindowJourney::Hop(hop) = journey
-                    && !self.save.settings.reduce_motion
-                    && !self.attention.has_plan(creature.id)
+                    && free
                     && creature.appearance.has_wings()
                 {
                     flight::glide_path(

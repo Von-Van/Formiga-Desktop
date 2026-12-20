@@ -29,6 +29,33 @@ fn sure_footed(creature: &Creature) -> bool {
             .any(|t| matches!(t, Trait::Distractible | Trait::Messy | Trait::Reckless))
 }
 
+/// Run the descent, including its poses and steering, at 80% speed. Only
+/// the part of a tick past the apex or the takeoff crouch is slowed.
+const FALL_SPEED: f32 = 0.8;
+
+pub(super) fn fall_step(dt: f32, until_descent: f32) -> f32 {
+    let before = until_descent.max(0.0).min(dt);
+    before + (dt - before) * FALL_SPEED
+}
+
+impl WindowJourney {
+    /// A drop can continue in either the wandering or homebound loop. Keep
+    /// the same clock across that handoff. Skip jumps with a rising arc
+    /// and scenes timed to another companion, such as a rescue.
+    pub(super) fn advance_with_fall_speed(&mut self, dt: f32, free: bool) -> JourneyStep {
+        if free && let Self::Hop(hop) = self {
+            let drop = hop.target.y - hop.start.y;
+            // The initial slope of a ballistic hop is drop - 4 * lift.
+            let descending = hop.lift == 0.0 || (hop.ballistic && drop >= 4.0 * hop.lift);
+            if hop.surface.kind == SurfaceKind::ScreenFloor && drop > 0.0 && descending {
+                let step = fall_step(dt, -hop.elapsed);
+                return self.advance(step);
+            }
+        }
+        self.advance(dt)
+    }
+}
+
 const MIN_DROP: f32 = 72.0;
 pub(super) const TURN_SECS: f32 = 0.55;
 

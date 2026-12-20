@@ -1376,8 +1376,11 @@ a pet, even across DPI scales, while moving farther remains a drag even if the c
 release. A companion takes one pet a second (`PET_INTERVAL_SECS`): a click within a second of the
 last pet, while its `PetReaction` is still under way, is let go without another bubble,
 `CreaturePetted` or count, so a burst of clicks is one pet. Slow releases use precise placement. Fast releases enter a runtime-only `Tossed` state with gravity,
-horizontal drag, swept downward support tests and a three-second recovery limit. The first
-tick looks ahead at up to a second of the arc. A short controlled throw braces. For longer
+horizontal drag, swept downward support tests and a recovery limit of three flight seconds.
+On the way down, each real second advances the flight by 0.8 seconds. The poses, steering
+and support prediction use this same clock. A free drop off a ledge slows after the crouch.
+Upward throws and coordinated jumps keep their pace. The first tick looks ahead at up to a
+second of the arc. A short controlled throw braces. For longer
 falls each companion keeps a separate sequence for controlled throws, mishaps and wings in
 its runtime timers. The first long throw starts with a flip, tumble or glide. The order of
 the next two comes from the companion's seed and consumes no random numbers.
@@ -2640,8 +2643,9 @@ is home — so the village keeps faces clear by how it goes about things:
 - **Busy spots.** Where somebody is busy, or on the way to be — a moment held somewhere, a visit to
   a hangout spot, a nap on the cushion, a turn in the garden — is taken. A resident whose own place
   is within face-clear of one keeps out of it: `Stroll::waiting_spot` sends it to the nearest place
-  clear of everybody, often the busy one's own empty place, to the trees' yards when the front has
-  none, and otherwise to the roomiest spot going, and it comes home once the spot is free. Nothing
+  clear of everybody, often the busy one's own empty place, or to the trees' yards when the front
+  has none. If every clear spot is reserved, it can wait at an empty one and move on when the
+  other resident arrives. The last resort is the roomiest spot it can find. Nothing
   new starts in front of somebody busy or standing there, and quiet moments start only at a
   resident's own place or its door. A chore is brief: it takes whichever side of the door is clear,
   and goes ahead in a moment if neither is.

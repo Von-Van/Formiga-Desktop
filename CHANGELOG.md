@@ -16,6 +16,8 @@ All notable changes are documented here.
   swoon with a paw to its brow, dive headfirst and pull up, or tuck into a cannonball
   and bounce twice. Wings can beat hard enough to lift it back up. Toss one without wings
   towards the edge of the screen and it can slide down the wall and kick away.
+- Companions fall 20% more slowly, giving you more time to see each move and catch them.
+  In a crowded village, a companion can wait in an empty spot until its owner returns.
 
 ## [0.69.1] - 2026-11-27
 
