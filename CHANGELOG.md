@@ -2,6 +2,21 @@
 
 All notable changes are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Companions have their own way of coming down. A sure-footed one tucks into a flip, opens
+  out and lands feet first. A clumsy one or a friend tipped off a ledge flails, rolls and
+  bounces. Wings catch the air for a short banking glide. Close a window under a rider and
+  you can see it fall to the next ledge or the floor, then look around for the window.
+  You can catch them mid-turn. Slow releases still place them precisely, and Reduce Motion
+  skips the acrobatics.
+- Six more ways to fall. A companion can keep running on thin air until it looks down,
+  swoon with a paw to its brow, dive headfirst and pull up, or tuck into a cannonball
+  and bounce twice. Wings can beat hard enough to lift it back up. Toss one without wings
+  towards the edge of the screen and it can slide down the wall and kick away.
+
 ## [0.69.1] - 2026-11-27
 
 Save version 36 (who lives where, the visitors the colony knows, and what each of a pair feels

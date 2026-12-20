@@ -429,8 +429,8 @@ fn swept_toss_lands_on_ledges_bounces_once_and_settles() {
     };
     creature.state.action = ActionKind::Tossed;
     let mut toss = TossState {
+        flight: TossFlight::Tumble,
         elapsed: 0.0,
-        bounces: 0,
         last_safe_position: Point { x: 500.0, y: 846.0 },
         last_safe_surface: SurfaceAttachment {
             kind: SurfaceKind::ScreenFloor,
@@ -439,6 +439,8 @@ fn swept_toss_lands_on_ledges_bounces_once_and_settles() {
             relative_x: 0.5,
         },
     };
+    let settings = Settings::default();
+    let mut repertoire = flight::Repertoire::default();
     let mut landed = None;
     for _ in 0..60 {
         landed = advance_toss(
@@ -446,10 +448,8 @@ fn swept_toss_lands_on_ledges_bounces_once_and_settles() {
             &mut toss,
             0.05,
             &desktop,
-            &HabitatPolicy::default(),
-            false,
-            true,
-            3,
+            &settings,
+            &mut repertoire,
         );
         if landed.is_some() {
             break;
@@ -457,7 +457,7 @@ fn swept_toss_lands_on_ledges_bounces_once_and_settles() {
     }
     let (surface, bounced) = landed.expect("toss should settle before its timeout");
     assert!(bounced);
-    assert_eq!(toss.bounces, 1);
+    assert!(matches!(toss.flight, TossFlight::Rebound { .. }));
     assert_eq!(surface.kind, SurfaceKind::ScreenFloor);
     assert_eq!(creature.state.action, ActionKind::Landing);
     assert_eq!(creature.state.velocity, Point::default());
@@ -466,8 +466,8 @@ fn swept_toss_lands_on_ledges_bounces_once_and_settles() {
     creature.state.velocity = Point::default();
     creature.state.action = ActionKind::Tossed;
     let mut low_energy = TossState {
+        flight: TossFlight::Tumble,
         elapsed: 0.0,
-        bounces: 0,
         last_safe_position: Point { x: 500.0, y: 846.0 },
         last_safe_surface: toss.last_safe_surface.clone(),
     };
@@ -476,14 +476,12 @@ fn swept_toss_lands_on_ledges_bounces_once_and_settles() {
         &mut low_energy,
         0.05,
         &desktop,
-        &HabitatPolicy::default(),
-        false,
-        true,
-        3,
+        &settings,
+        &mut repertoire,
     )
     .expect("low-energy impact should settle immediately");
     assert!(!first_impact.1);
-    assert_eq!(low_energy.bounces, 0);
+    assert!(matches!(low_energy.flight, TossFlight::Tumble));
 
     creature.state.position = Point {
         x: 2_000.0,
@@ -492,8 +490,8 @@ fn swept_toss_lands_on_ledges_bounces_once_and_settles() {
     creature.state.velocity = Point { x: 400.0, y: 0.0 };
     creature.state.action = ActionKind::Tossed;
     let mut timed_out = TossState {
+        flight: TossFlight::Tumble,
         elapsed: TOSS_MAX_DURATION - 0.01,
-        bounces: 0,
         last_safe_position: Point { x: 500.0, y: 846.0 },
         last_safe_surface: toss.last_safe_surface,
     };
@@ -503,10 +501,8 @@ fn swept_toss_lands_on_ledges_bounces_once_and_settles() {
             &mut timed_out,
             0.05,
             &desktop,
-            &HabitatPolicy::default(),
-            false,
-            true,
-            3,
+            &settings,
+            &mut repertoire,
         )
         .is_some()
     );
@@ -557,8 +553,8 @@ fn colony_mid_scene(seed: [u8; 32]) -> (World, DesktopSnapshot, OffsetDateTime) 
             world.tosses.insert(
                 creature.id,
                 TossState {
+                    flight: TossFlight::Tumble,
                     elapsed: 0.0,
-                    bounces: 0,
                     last_safe_position: creature.state.position,
                     last_safe_surface: creature.state.surface.clone(),
                 },

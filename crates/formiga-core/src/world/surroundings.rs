@@ -723,11 +723,15 @@ impl World {
     fn tip_off(&mut self, friend: usize, direction: f32) {
         let creature = &mut self.save.creatures[friend];
         creature.state.beat = None;
+        creature.state.velocity = Point {
+            x: direction * 95.0,
+            y: -150.0,
+        };
         self.tosses.insert(
             creature.id,
             TossState {
+                flight: TossFlight::launch(creature, creature.state.velocity, true),
                 elapsed: 0.0,
-                bounces: 0,
                 last_safe_position: creature.state.position,
                 last_safe_surface: creature.state.surface.clone(),
             },
@@ -735,10 +739,6 @@ impl World {
         creature.state.action = ActionKind::Tossed;
         creature.state.action_elapsed = 0.0;
         creature.state.facing_right = direction < 0.0;
-        creature.state.velocity = Point {
-            x: direction * 95.0,
-            y: -150.0,
-        };
         let id = creature.id;
         self.show_bubble(id, BubbleIcon::Surprise);
     }

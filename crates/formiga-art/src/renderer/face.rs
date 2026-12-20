@@ -1234,6 +1234,9 @@ fn glancing_down(creature: &Creature) -> bool {
 }
 
 pub(super) fn resolve_expression(creature: &Creature) -> ExpressionKind {
+    if let Some((expression, _)) = super::air::expression(creature) {
+        return expression;
+    }
     let drives = &creature.state.drives;
     if creature.state.attention.is_none()
         && let Some(beat) = creature.state.beat
@@ -1379,6 +1382,9 @@ pub(super) fn resolve_expression(creature: &Creature) -> ExpressionKind {
 }
 
 pub(super) fn resolve_eyelids(creature: &Creature, at_cursor: bool) -> EyelidPose {
+    if let Some((_, eyes)) = super::air::expression(creature) {
+        return eyes;
+    }
     // Screwed shut while it tumbles through the air balled up.
     if BodyClip::for_creature(creature) == BodyClip::Action(ActionKind::Tossed) {
         return EyelidPose::Closed;
@@ -1469,6 +1475,20 @@ pub(super) fn resolve_gaze(
     cursor_reactions: bool,
     reduce_motion: bool,
 ) -> (GazeDirection, bool) {
+    if let Some(movement) = super::air::movement(creature) {
+        let forward = if creature.state.facing_right { 1 } else { -1 };
+        let gaze = match movement {
+            formiga_core::AirMove::AirRun(t) if t >= 0.32 => GazeDirection::new(0, 1),
+            formiga_core::AirMove::WallSlide(_) => GazeDirection::new(forward, -1),
+            formiga_core::AirMove::Dive(p) if (0.3..0.7).contains(&p) => GazeDirection::new(0, -1),
+            formiga_core::AirMove::Glide { .. } | formiga_core::AirMove::Flutter(_) => {
+                GazeDirection::new(forward, 1)
+            }
+            formiga_core::AirMove::Flip(p) if p >= 0.75 => GazeDirection::new(0, 1),
+            _ => GazeDirection::default(),
+        };
+        return (gaze, false);
+    }
     let gaze = looking_at(creature, cursor, cursor_reactions);
     match gaze {
         Looking::Fixed(gaze) => (gaze, false),

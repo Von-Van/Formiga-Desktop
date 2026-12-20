@@ -229,8 +229,8 @@ impl World {
             self.tosses.insert(
                 id,
                 TossState {
+                    flight: TossFlight::launch(c, c.state.velocity, true),
                     elapsed: 0.0,
-                    bounces: 0,
                     last_safe_position: landing,
                     last_safe_surface: surface,
                 },

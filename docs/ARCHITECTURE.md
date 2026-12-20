@@ -770,7 +770,8 @@ since 0.62.0 grumpy, smug and pleading for the poses a temperament strikes — e
 directions and three eyelid states. The body atlas holds 240 frames: 110 for actions and 130 for
 thirty-seven gesture poses. A toss has two frames of its own, appended after every earlier action clip:
 balled up in the air, legs folded under, head and tail tucked and the eyes shut, and the same ball
-turned a little nose up (`renderer::tumble`), which loops at six frames a second until the landing.
+turned a little nose up (`renderer::tumble`). That pair remains the fallback for a toss without a
+flight clock. In flight the renderer turns the tucked frame and the leap poses with the face.
 The turn is drawn the way RotSprite turns pixel art — scaled up eight times by Scale2x and each
 turned pixel taking the colour under its middle, with any coat pixel left on the turned edge given
 the colour of the outline that passed through it — so it invents no colour and keeps the outline
@@ -986,6 +987,23 @@ shaken off afterwards, as being set down from a hand or a throw still is. A plai
 and back down — crouches where it stands for `HOP_GATHER_SECS` (0.15 s) before it springs, its
 journey starting that far before nought; a hop across a gap has its run-up instead. The first
 twentieth of the way across any hop, still pushing off, is drawn in the crouch it springs from.
+On longer descents, `world/flight.rs` gives `Presence` an `AirMove`. A companion with little
+boldness, high impulsiveness or the Distractible, Messy or Reckless trait falls the way a
+sure-footed one does by accident. The winged plan, a recipe with wing nubs and a sculpt with
+a wing part can all glide or hover. When a companion chooses to come down from a ledge, it
+crouches first. On alternate climbs a dive takes the place of a flip, a swoon takes the place
+of a tumble, and wings lift twice over the landing spot instead of banking out and back.
+The whole path stays in one habitat rectangle. Leaps aimed at a catch and escape routes keep
+their paths. A borrowed umbrella keeps its own poses. Short hops keep the ordinary leap poses.
+Reduce Motion clears the air move.
+
+`renderer/air.rs` selects the poses and expressions. The overlay rotates the body and face
+quads about one centre in pixel space and leaves the contact shadow on the ground. The proxy
+samples the inverse turn from the cached upright mask before subtracting covered areas. Angles
+never enter the atlas or the mask cache. `formiga-tools fall-sheet` draws a strip of each of
+three simulated throws. Add `--extra` for six more falls, including a throw at the outer wall.
+Both accept `--animate` to show the releases side by side at 20 Hz.
+
 `formiga-tools motion-sheet` ends with being carried, the toss, and a hop's crouch, leap and
 landing.
 `formiga-tools repertoire-sheet` draws every body doing each of them beside the clip it might be
@@ -1358,9 +1376,20 @@ a pet, even across DPI scales, while moving farther remains a drag even if the c
 release. A companion takes one pet a second (`PET_INTERVAL_SECS`): a click within a second of the
 last pet, while its `PetReaction` is still under way, is let go without another bubble,
 `CreaturePetted` or count, so a burst of clicks is one pet. Slow releases use precise placement. Fast releases enter a runtime-only `Tossed` state with gravity,
-horizontal drag, swept downward support tests, at most one soft bounce, and a three-second recovery
-limit. There is no physical rotation, wall ricochet, creature collision, or general physics
-dependency: the tumble is the toss's own two-frame body clip, drawn in the atlas.
+horizontal drag, swept downward support tests and a three-second recovery limit. The first
+tick looks ahead at up to a second of the arc. A short controlled throw braces. For longer
+falls each companion keeps a separate sequence for controlled throws, mishaps and wings in
+its runtime timers. The first long throw starts with a flip, tumble or glide. The order of
+the next two comes from the companion's seed and consumes no random numbers.
+
+A dive pitches forward then pulls back, and a cannonball can rebound twice with diminishing
+speed. A tumble or swoon recovers on one rebound. An air run suspends gravity for 0.45 seconds
+at the top of the arc. Wings alternate a banking glide with two bursts of lift. At an outer
+screen edge a fast throw without wings can turn into a 0.55 second slide and a kick back in.
+An adjoining display keeps the crossing open. All moves test every downward step for support.
+A rider whose window disappears falls through the same simulation, with the
+support below as its safe place if a midair grab is cancelled. The search for the missing
+window can start once the rider has landed.
 
 None of these windows is one to switch to, so the notebook is Formiga's only entry in the Windows
 taskbar and Alt-Tab. Each overlay, creature proxy, menu proxy and house proxy is a tool window and
@@ -1614,8 +1643,9 @@ none while the colony is hidden, and reduced motion skips the growth steps.
 
 Most triggers are something the person at the desk did: a pet shows Heart — or for a grump
 Grumble, followed a moment later by a Heart if it is secretly soft — a pick-up Surprise, a toss
-landing Dizzy, send home Home, an offer one of Snack, Toy, Decline, Sleepy, Question, or Ellipsis, a
-visitor's greeting Hello, and a visitor agreeing to stay Stay. Since 0.62.0 a companion's
+landing Dizzy after a tumble or Sparkle after a controlled landing, send home Home, an offer
+one of Snack, Toy, Decline, Sleepy, Question, or Ellipsis, a visitor's greeting Hello, and a
+visitor agreeing to stay Stay. Since 0.62.0 a companion's
 temperament raises a few of its own, each with the moment it goes with: Jealous over a huff at
 somebody else's pet, Swoon, Snack over begging, Sparkle over a strut, Blush or Surprise behind its
 paws, Music over a pounce, Ellipsis over a tapped foot, and Watching, Blush, Sparkle or Grumble from

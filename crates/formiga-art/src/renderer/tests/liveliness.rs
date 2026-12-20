@@ -1344,3 +1344,44 @@ fn a_climb_seen_from_behind_is_all_on_the_windows_face() {
     }
     assert!(turned > 60, "{turned} companions that turn");
 }
+
+#[test]
+fn a_flip_turns_all_the_way_opens_to_land_and_stops_for_reduced_motion() {
+    use formiga_core::AirMove;
+    let mut c = measured(18);
+    c.state.action = ActionKind::Tossed;
+    for right in [true, false] {
+        c.state.facing_right = right;
+        let direction = if right { 1.0 } else { -1.0 };
+        let mut angles = Vec::new();
+        for frame in 0..=20 {
+            c.state.presence.air = Some(AirMove::Flip(frame as f32 / 20.0));
+            let body = BodyPresentation::for_creature(&c);
+            assert!(body.frame < AnimationSpec::for_clip(body.clip).frames);
+            if frame == 10 {
+                assert_eq!(body.clip, BodyClip::Action(ActionKind::Tossed));
+            }
+            if let Some(turn) = AirTurn::for_creature(&c) {
+                angles.push(turn.radians * direction);
+                let (dx, dy) = turn.rotate(4.5, -10.5);
+                assert_eq!(turn.source(24.0 + dx, 24.0 + dy), Some((28, 13)));
+            }
+        }
+        assert!(angles.first().unwrap().abs() < 0.001);
+        assert!(
+            angles
+                .windows(2)
+                .all(|pair| (pair[1] - pair[0]).abs() < 0.65)
+        );
+        assert!(*angles.last().unwrap() > 6.2);
+        assert!(AirTurn::for_creature(&c).is_none());
+        assert_eq!(BodyPresentation::for_creature(&c).frame, 3);
+    }
+    c.state.presence.air = Some(AirMove::Tumble(0.3));
+    assert!(AirTurn::for_creature(&c).is_some());
+    c.state.presence.reduced = true;
+    assert!(AirTurn::for_creature(&c).is_none());
+    let still = BodyPresentation::for_creature(&c);
+    c.state.presence.air = Some(AirMove::Tumble(0.56));
+    assert_eq!(BodyPresentation::for_creature(&c), still);
+}

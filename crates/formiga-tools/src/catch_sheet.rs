@@ -13,7 +13,6 @@
 
 use crate::{draw_rect_alpha, reference_creatures, write_png};
 use anyhow::{Result, bail};
-use formiga_art::{CreatureRenderer, FRAME_SIZE, FramePlacement};
 use formiga_core::*;
 use std::path::PathBuf;
 use time::{Duration, OffsetDateTime};
@@ -255,31 +254,13 @@ fn draw(world: &World) -> Vec<u8> {
         [150, 140, 120, 255],
     );
     for creature in &world.save.creatures {
-        let body = formiga_art::BodyPresentation::for_creature(creature);
-        let face = CreatureRenderer::resolve_face_state(creature, CursorSnapshot::default(), false);
-        let frame = CreatureRenderer::render_dressed_composited_frame(
-            &creature.appearance,
-            None,
-            body.clip,
-            body.frame,
-            body.facing_right,
-            false,
-            face,
-        );
-        let baseline = CreatureRenderer::resting_baseline(&creature.appearance, false);
-        let placement = FramePlacement::for_creature(creature, baseline);
         let (x, y) = to_view(creature.state.position.x, creature.state.position.y);
-        let (left, top) = (x - FRAME_SIZE as i32 / 2, y + placement.origin_y);
-        if left < 0 || top < 0 {
-            continue;
-        }
-        crate::blit_scaled_square_alpha(
+        crate::fall_sheet::draw_body(
             &mut pixels,
             width,
-            left as u32 * SCALE,
-            top as u32 * SCALE,
-            &frame.rgba_bytes(),
-            FRAME_SIZE,
+            creature,
+            x * SCALE as i32,
+            y * SCALE as i32,
             SCALE,
         );
     }

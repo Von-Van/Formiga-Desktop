@@ -10,6 +10,8 @@ use formiga_core::{
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha12Rng;
 mod accessories;
+mod air;
+pub use air::AirTurn;
 mod beats;
 mod bridge;
 mod classic;
@@ -884,6 +886,9 @@ const CIRCLE_TURN_SECS: f32 = 0.4;
 
 impl BodyPresentation {
     pub fn for_creature(creature: &Creature) -> Self {
+        if let Some(body) = air::pose(creature) {
+            return body;
+        }
         let mut body = Self::facing(creature);
         // A climb made with its back to the screen, and its mantle, are clips of their own, on
         // the same frames at the same rate (see `formiga_core::climbs_away`).

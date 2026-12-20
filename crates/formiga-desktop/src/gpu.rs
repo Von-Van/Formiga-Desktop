@@ -1591,7 +1591,7 @@ impl OverlayRenderer {
                     |value| self.snap(value),
                 )
             });
-        let body = [
+        let mut body = [
             Vertex {
                 position: [left, top],
                 uv: [u_left, v_top],
@@ -1655,7 +1655,7 @@ impl OverlayRenderer {
         if !facing_right {
             std::mem::swap(&mut face_u_left, &mut face_u_right);
         }
-        let face = [
+        let mut face = [
             Vertex {
                 position: [face_left, face_top],
                 uv: [face_u_left, face_v_top],
@@ -1809,6 +1809,18 @@ impl OverlayRenderer {
                         occlusion_enabled,
                     )
                 });
+            }
+        }
+        if let Some(turn) = formiga_art::AirTurn::for_creature(creature) {
+            let centre = [(left + right) * 0.5, (top + bottom) * 0.5];
+            let aspect = self.layout.width as f32 / self.layout.height as f32;
+            for vertex in body.iter_mut().chain(&mut face) {
+                // Clip coordinates have y up, with a different pixel scale on each axis.
+                let (x, y) = turn.rotate(
+                    (vertex.position[0] - centre[0]) * aspect,
+                    centre[1] - vertex.position[1],
+                );
+                vertex.position = [centre[0] + x / aspect, centre[1] - y];
             }
         }
         (shadow, body, face, trinket, held, carried, tether)

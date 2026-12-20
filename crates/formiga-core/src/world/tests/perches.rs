@@ -114,10 +114,19 @@ fn perched_creature_rides_and_falls_from_window() {
         world.save.creatures[0].state.surface.kind,
         SurfaceKind::ScreenFloor
     );
-    assert_eq!(
-        world.save.creatures[0].state.action,
-        ActionKind::ReactToWindow
-    );
+    assert_eq!(world.save.creatures[0].state.action, ActionKind::Tossed);
+    assert!(world.save.creatures[0].state.presence.air.is_some());
+    for _ in 0..60 {
+        world.tick(created, 0.05, &desktop);
+        if world.tosses.is_empty() {
+            break;
+        }
+    }
+    let rider = &world.save.creatures[0];
+    assert_eq!(rider.state.action, ActionKind::Landing);
+    assert_eq!(rider.state.position.y, 846.0);
+    assert!(rider.state.presence.air.is_none());
+    assert_eq!(rider.memory.times_tossed, 0);
 }
 
 #[test]

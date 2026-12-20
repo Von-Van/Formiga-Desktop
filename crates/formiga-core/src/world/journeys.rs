@@ -56,7 +56,7 @@ const CLIMB_REACH_LONG: f32 = 18.0;
 const CLIMB_REACH: f32 = 16.0;
 /// How far over a window's edge line a climber's paw on that side grips, in art pixels: its tip,
 /// so the paw is drawn on the edge rather than beside it.
-const CLIMB_GRIP_OVER_EDGE: f32 = 2.0;
+pub(super) const CLIMB_GRIP_OVER_EDGE: f32 = 2.0;
 /// How far inside a window's edge line the middle of a companion is once it has pushed itself up
 /// onto the ledge, in art pixels: enough for its back paw, planted at the hip for the push, to be
 /// on the ledge too.

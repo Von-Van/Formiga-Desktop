@@ -904,18 +904,23 @@ impl World {
         desktop: &DesktopSnapshot,
         familiar_loss: bool,
     ) -> bool {
+        // Give a falling rider time to land before it gasps and looks for the ledge.
+        let just_landed = familiar_loss
+            && creature.state.action == ActionKind::Landing
+            && creature.state.action_elapsed >= 0.2;
+        let free = matches!(
+            creature.state.action,
+            ActionKind::Idle
+                | ActionKind::Perch
+                | ActionKind::Traverse
+                | ActionKind::InspectScreen
+                | ActionKind::ReactToWindow
+                | ActionKind::RideWindow
+        );
         creature.state.arrival_delay_secs <= 0.0
             && creature.state.drives.energy > 0.15
             && creature.state.drives.sleep_pressure < 0.85
-            && matches!(
-                creature.state.action,
-                ActionKind::Idle
-                    | ActionKind::Perch
-                    | ActionKind::Traverse
-                    | ActionKind::InspectScreen
-                    | ActionKind::ReactToWindow
-                    | ActionKind::RideWindow
-            )
+            && (free || just_landed)
             && !self.attention.plans.contains_key(&creature.id)
             && !self.wonders.owns(creature.id)
             && (familiar_loss || !self.attention.cooldowns.contains_key(&creature.id))

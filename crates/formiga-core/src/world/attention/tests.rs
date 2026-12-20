@@ -528,7 +528,7 @@ fn a_vanished_support_gasps_once_and_then_only_looks_around() {
     start(&mut world, &mut desktop, now);
     desktop.windows.clear();
     let mut poses = Poses::default();
-    play_out(&mut world, &mut desktop, now, 11..40, &mut poses);
+    play_out(&mut world, &mut desktop, now, 11..58, &mut poses);
     let searcher = world.save.creatures[0].id;
     assert_eq!(poses.by(searcher), [Gesture::Gasp], "{poses:?}");
     assert!(
@@ -780,7 +780,9 @@ fn vanished_support_recovers_safely_and_cancels_watchers() {
     );
     for c in &world.save.creatures[..2] {
         assert_eq!(c.state.surface.kind, SurfaceKind::ScreenFloor);
-        assert_eq!(c.state.action, ActionKind::ReactToWindow);
+        assert_eq!(c.state.action, ActionKind::Tossed);
+        assert!(world.tosses.contains_key(&c.id));
+        assert!(c.state.position.y > 600.0 && c.state.position.y < 846.0);
         assert!(habitat_contains(
             &world.save.settings.habitat,
             &desktop.monitors[0],
@@ -1099,6 +1101,18 @@ fn recently_lost_support_prompts_one_search_even_during_the_ride_cooldown() {
     assert!(!world.attention.owns(actor));
     desktop.window_sample.as_mut().unwrap().monotonic_millis = 750;
     world.tick(now + Duration::milliseconds(750), 0.05, &desktop);
+    assert!(world.tosses.contains_key(&actor));
+    let mut landed = 0;
+    while !world.attention.owns(actor) && landed < 60 {
+        landed += 1;
+        desktop.window_sample.as_mut().unwrap().monotonic_millis += 50;
+        world.tick(
+            now + Duration::milliseconds(750 + landed * 50),
+            0.05,
+            &desktop,
+        );
+    }
+    assert!(!world.tosses.contains_key(&actor));
     assert!(world.attention.cooldowns.contains_key(&actor));
     assert!(matches!(
         world.attention.plans[&actor].role,
@@ -1108,7 +1122,7 @@ fn recently_lost_support_prompts_one_search_even_during_the_ride_cooldown() {
     let mut glances = Vec::new();
     for step in 1..=80 {
         world.tick(
-            now + Duration::milliseconds(750 + step * 50),
+            now + Duration::milliseconds(750 + (landed + step) * 50),
             0.05,
             &desktop,
         );

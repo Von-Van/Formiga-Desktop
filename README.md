@@ -61,7 +61,10 @@ one costs.
 - **Your desktop as terrain.** They climb onto windows, ride them when they move, hop between them,
   squeeze through narrow gaps, watch a risky jump from the ledge, and notice the cursor — up on the
   windows about half the time they spend roaming, and down on the floor the rest.
-- **Handled gently.** Click to pet, drag to move, and a quick release tosses one with a soft bounce.
+- **Handled gently.** Click to pet, drag to move, or flick to toss. A sure-footed companion can
+  flip, dive or tuck into a cannonball. A clumsy one might tumble, faint or keep running
+  until it notices there's nothing underfoot. Try a toss towards the edge to see one slide
+  down the wall and kick away. Even tiny wings can catch the air for a glide or a hover.
   Right-click (Control-click on macOS) for a small menu: offer a snack or a toy, send everyone
   home, or open a profile. Creatures answer in pictures, not words.
 - **A colony.** Friendships form, games start (chase, tag, hide and seek, a race across your

@@ -4,7 +4,7 @@ use super::*;
 const TOSS_SPEED_THRESHOLD: f32 = 220.0;
 const TOSS_VELOCITY_SCALE: f32 = 0.65;
 pub(super) const TOSS_MAX_SPEED: f32 = 900.0;
-const TOSS_GRAVITY: f32 = 1_200.0;
+pub(super) const TOSS_GRAVITY: f32 = 1_200.0;
 const TOSS_HORIZONTAL_DRAG: f32 = 1.6;
 const TOSS_BOUNCE_RESTITUTION: f32 = 0.28;
 const TOSS_BOUNCE_HORIZONTAL_RETENTION: f32 = 0.65;
@@ -64,8 +64,8 @@ impl InteractionSession {
 
 #[derive(Clone)]
 pub(super) struct TossState {
+    pub(super) flight: TossFlight,
     pub(super) elapsed: f32,
-    pub(super) bounces: u8,
     pub(super) last_safe_position: Point,
     pub(super) last_safe_surface: SurfaceAttachment,
 }
@@ -240,6 +240,7 @@ impl World {
             creature.state.attention = None;
         }
         if interrupted_journey || caught_in_flight {
+            creature.state.presence.air = None;
             if !caught_in_flight {
                 creature.state.position = original_position;
             }
@@ -481,8 +482,8 @@ impl World {
             self.tosses.insert(
                 creature.id,
                 TossState {
+                    flight: TossFlight::launch(creature, initial_velocity, false),
                     elapsed: 0.0,
-                    bounces: 0,
                     last_safe_position: interaction.original_position,
                     last_safe_surface: interaction.original_surface,
                 },
@@ -639,19 +640,53 @@ impl World {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Look ahead once at the desktop's moving cadence. A throw too short for a
+/// full turn gives it just enough time to put its feet out.
+fn flight_time(
+    creature: &Creature,
+    desktop: &DesktopSnapshot,
+    policy: &HabitatPolicy,
+    window_ledges: bool,
+    scale: u8,
+) -> f32 {
+    const STEP: f32 = 0.05;
+    let mut point = creature.state.position;
+    let mut velocity = creature.state.velocity;
+    for tick in 1..=20 {
+        accelerate(&mut velocity, STEP);
+        let next = Point {
+            x: point.x + velocity.x * STEP,
+            y: point.y + velocity.y * STEP,
+        };
+        if find_swept_support(point, next, desktop, policy, window_ledges, scale).is_some()
+            || !desktop.monitors.iter().any(|m| m.bounds.contains(next))
+        {
+            return tick as f32 * STEP;
+        }
+        point = next;
+    }
+    1.0
+}
+
+fn accelerate(velocity: &mut Point, dt: f32) {
+    velocity.y += TOSS_GRAVITY * dt;
+    velocity.x *= (-TOSS_HORIZONTAL_DRAG * dt).exp();
+}
+
 pub(super) fn advance_toss(
     creature: &mut Creature,
     toss: &mut TossState,
     dt: f32,
     desktop: &DesktopSnapshot,
-    policy: &HabitatPolicy,
-    reduce_motion: bool,
-    window_ledges: bool,
-    display_scale: u8,
+    settings: &Settings,
+    repertoire: &mut flight::Repertoire,
 ) -> Option<(SurfaceAttachment, bool)> {
+    let policy = &settings.habitat;
+    let window_ledges = settings.window_ledges;
+    let display_scale = settings.display_scale;
+    let launching = toss.elapsed == 0.0 && dt > 0.0;
     toss.elapsed += dt;
-    if reduce_motion || toss.elapsed >= TOSS_MAX_DURATION {
+    if settings.reduce_motion || toss.elapsed >= TOSS_MAX_DURATION {
         return settle_toss(
             creature,
             toss,
@@ -663,8 +698,12 @@ pub(super) fn advance_toss(
     }
 
     let previous = creature.state.position;
-    creature.state.velocity.y += TOSS_GRAVITY * dt;
-    creature.state.velocity.x *= (-TOSS_HORIZONTAL_DRAG * dt).exp();
+    if launching {
+        let duration = flight_time(creature, desktop, policy, window_ledges, display_scale);
+        toss.flight = repertoire.choose(creature, toss.flight, duration);
+    }
+    accelerate(&mut creature.state.velocity, dt);
+    toss.steer(creature, desktop, policy, display_scale, dt);
     let next = Point {
         x: previous.x + creature.state.velocity.x * dt,
         y: previous.y + creature.state.velocity.y * dt,
@@ -681,18 +720,37 @@ pub(super) fn advance_toss(
         )
     {
         creature.state.position = impact;
-        if toss.bounces == 0 && creature.state.velocity.y >= TOSS_MIN_BOUNCE_SPEED {
-            toss.bounces = 1;
-            creature.state.velocity.x *= TOSS_BOUNCE_HORIZONTAL_RETENTION;
-            creature.state.velocity.y *= -TOSS_BOUNCE_RESTITUTION;
-            return None;
+        if creature.state.velocity.y >= TOSS_MIN_BOUNCE_SPEED {
+            let v = &mut creature.state.velocity;
+            match toss.flight {
+                TossFlight::Tumble | TossFlight::Swoon => {
+                    v.x *= TOSS_BOUNCE_HORIZONTAL_RETENTION;
+                    v.y *= -TOSS_BOUNCE_RESTITUTION;
+                    toss.flight = TossFlight::Rebound {
+                        impact: toss.elapsed,
+                        duration: -2.0 * v.y / TOSS_GRAVITY,
+                        swoon: matches!(toss.flight, TossFlight::Swoon),
+                    };
+                    return None;
+                }
+                TossFlight::Cannonball { bounces, .. } if bounces < 2 => {
+                    v.x *= 0.45;
+                    v.y = -(v.y * if bounces == 0 { 0.56 } else { 0.48 }).min(440.0);
+                    toss.flight = TossFlight::Cannonball {
+                        bounces: bounces + 1,
+                        impact: toss.elapsed,
+                    };
+                    return None;
+                }
+                _ => {}
+            }
         }
         creature.state.surface = surface.clone();
         creature.state.velocity = Point::default();
         creature.state.action = ActionKind::Landing;
         creature.state.action_elapsed = 0.0;
         creature.state.action_duration = 0.55;
-        return Some((surface, toss.bounces > 0));
+        return Some((surface, toss.flight.bounced()));
     }
 
     creature.state.position = next;
@@ -702,7 +760,11 @@ pub(super) fn advance_toss(
         .find(|monitor| monitor.bounds.contains(next))
     {
         creature.state.surface.monitor_id = monitor.id;
-        creature.state.facing_right = creature.state.velocity.x >= 0.0;
+        if creature.state.velocity.x.abs() > 0.1
+            && !matches!(toss.flight, TossFlight::WallSlide { .. })
+        {
+            creature.state.facing_right = creature.state.velocity.x > 0.0;
+        }
         None
     } else {
         settle_toss(
@@ -758,7 +820,7 @@ pub(super) fn settle_toss(
     creature.state.action = ActionKind::Landing;
     creature.state.action_elapsed = 0.0;
     creature.state.action_duration = 0.55;
-    Some((surface, toss.bounces > 0))
+    Some((surface, toss.flight.bounced()))
 }
 
 /// What catches a creature thrown from `previous` to `next` this frame.

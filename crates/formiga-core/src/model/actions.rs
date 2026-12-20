@@ -291,10 +291,39 @@ pub struct Presence {
     /// keeps the one action from the gather to the touchdown, so this is what lets the art draw
     /// the crouch, the flight and the landing each as its own pose.
     pub hop: Option<HopMoment>,
+    /// The move being made in midair, cleared on contact or pick-up.
+    pub air: Option<AirMove>,
     /// Which way it is turned to whoever is watching, from which way its feet are carrying it.
     pub turn: Turn,
     /// Seconds its feet have been carrying it some other way than the way it is turned.
     pub turning: f32,
+}
+
+/// What a creature is doing in the air. Runtime presentation only, like the hop clock.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum AirMove {
+    /// Seconds spent tumbling before the first impact.
+    Tumble(f32),
+    /// Seconds from the top of the arc. Runs on air, looks down, then drops.
+    AirRun(f32),
+    /// A faint, and how far it has come round on the rebound.
+    Swoon { seconds: f32, recovery: f32 },
+    /// Head first, drawing the feet underneath again before contact.
+    Dive(f32),
+    /// Time since release or the most recent impact, and how many springs so far.
+    Cannonball { seconds: f32, bounces: u8 },
+    /// Scrabbling down the wall before kicking away.
+    WallSlide(f32),
+    /// Seconds since pushing away from the wall.
+    WallKick(f32),
+    /// Seconds from the first beat that brakes the fall.
+    Flutter(f32),
+    /// The last roll, from the angle at impact back onto its feet.
+    Rebound { impact: f32, progress: f32 },
+    /// Fraction of a single controlled flip, held at one with feet out to land.
+    Flip(f32),
+    /// Seconds since the wings opened and the lean through the turn.
+    Glide { seconds: f32, bank: f32 },
 }
 
 /// Which way a creature is turned to whoever is watching it. Standing, and doing anything but

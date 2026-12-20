@@ -131,8 +131,8 @@ fn an_offer_is_not_made_at_all_when_it_would_cut_something_short() {
             world.tosses.insert(
                 id,
                 TossState {
+                    flight: TossFlight::Tumble,
                     elapsed: 0.0,
-                    bounces: 0,
                     last_safe_position: world.save.creatures[0].state.position,
                     last_safe_surface: world.save.creatures[0].state.surface.clone(),
                 },

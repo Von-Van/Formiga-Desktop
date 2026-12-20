@@ -16,6 +16,7 @@ mod echo_fox;
 mod edges;
 mod experience;
 mod feelings;
+mod flights;
 mod habits;
 mod hangouts;
 mod home;

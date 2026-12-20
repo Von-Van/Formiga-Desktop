@@ -20,6 +20,7 @@ mod discovery;
 mod echo_fox;
 mod experience;
 mod feelings;
+mod flight;
 mod generation;
 mod habits;
 mod home;
@@ -58,6 +59,7 @@ use bonds::*;
 pub use bubbles::{BubbleGrowth, ThoughtBubble};
 pub(crate) use colony::normalize_colony_roles;
 use colony::*;
+use flight::TossFlight;
 use generation::*;
 use habits::*;
 pub(crate) use housing::normalize_housing;
@@ -223,6 +225,7 @@ pub struct World {
 
 #[derive(Clone, Copy)]
 struct AmbientTimers {
+    flights: flight::Repertoire,
     inspect_remaining: f32,
     dangle_remaining: f32,
     /// Seconds before a companion that has just come down off a ledge thinks of climbing again:
@@ -450,6 +453,7 @@ impl World {
                 (
                     creature.id,
                     AmbientTimers {
+                        flights: flight::Repertoire::default(),
                         inspect_remaining: ambient_rng.random_range(ROAMING.inspect_interval_secs),
                         dangle_remaining: ambient_rng.random_range(ROAMING.dangle_interval_secs),
                         climb_rest: 0.0,
@@ -756,15 +760,7 @@ impl World {
         if observations_ready {
             self.remember_attention_supports(dt);
         }
-        update_surface_attachments(
-            &mut self.save.creatures,
-            desktop,
-            &self.last_windows,
-            &self.topology,
-            observations_ready,
-            &self.window_journeys,
-            &mut self.events,
-        );
+        update_surface_attachments(self, desktop, observations_ready);
         if self
             .colony_plan
             .as_ref()

@@ -451,14 +451,16 @@ pub(super) fn keep_creatures_in_habitat(
 }
 
 pub(super) fn update_surface_attachments(
-    creatures: &mut [Creature],
+    world: &mut World,
     desktop: &DesktopSnapshot,
-    previous: &BTreeMap<WindowKey, DesktopRect>,
-    topology: &DesktopTopology,
     react_to_motion: bool,
-    journeys: &BTreeMap<CreatureId, WindowJourney>,
-    events: &mut Vec<WorldEvent>,
 ) {
+    let previous = &world.last_windows;
+    let topology = &world.topology;
+    let events = &mut world.events;
+    let journeys = &world.window_journeys;
+    let settings = &world.save.settings;
+    let creatures = &mut world.save.creatures;
     for creature in creatures {
         // In-flight contact belongs to the journey. Reattaching first would snap the position
         // back to the old surface before an observer could see the actual movement.
@@ -549,6 +551,54 @@ pub(super) fn update_surface_attachments(
                     .or_else(|| desktop.monitors.iter().find(|monitor| monitor.primary))
                     .or_else(|| desktop.monitors.first());
                 if let Some(monitor) = monitor {
+                    // A ledge that vanishes under a rider's feet is a fall too. On
+                    // startup or a display change there may never have been a ledge
+                    // here, in which case just reattach as before.
+                    let start = creature.state.position;
+                    if previous.contains_key(&key)
+                        && !settings.reduce_motion
+                        && settings.visible
+                        && creature.state.arrival_delay_secs <= 0.0
+                        && !creature.state.indoors
+                        && desktop.window_sample.is_none_or(|sample| sample.reliable)
+                        && habitat_contains(&settings.habitat, monitor, start)
+                        && let Some((floor, surface)) = find_swept_support(
+                            start,
+                            Point {
+                                x: start.x,
+                                y: monitor.usable_bounds.bottom(),
+                            },
+                            desktop,
+                            &settings.habitat,
+                            settings.window_ledges,
+                            settings.display_scale,
+                        )
+                        && floor.y - start.y >= 36.0
+                    {
+                        world.tosses.insert(
+                            creature.id,
+                            TossState {
+                                flight: TossFlight::launch(creature, Point::default(), true),
+                                elapsed: 0.0,
+                                last_safe_position: floor,
+                                last_safe_surface: surface,
+                            },
+                        );
+                        creature.state.surface.kind = SurfaceKind::ScreenFloor;
+                        creature.state.surface.window_key = None;
+                        creature.state.velocity = Point::default();
+                        creature.state.action = ActionKind::Tossed;
+                        creature.state.action_elapsed = 0.0;
+                        creature.state.beat = None;
+                        World::emit(
+                            events,
+                            WorldEvent::WindowReaction {
+                                creature_id: creature.id,
+                                action: ActionKind::ReactToWindow,
+                            },
+                        );
+                        continue;
+                    }
                     creature.state.position.y = monitor.usable_bounds.bottom() - 4.0;
                     creature.state.position.x = creature.state.position.x.clamp(
                         monitor.usable_bounds.x + 8.0,

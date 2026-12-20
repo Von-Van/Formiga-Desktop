@@ -496,6 +496,7 @@ impl World {
         self.ambient_timers.insert(
             creature.id,
             AmbientTimers {
+                flights: flight::Repertoire::default(),
                 inspect_remaining: self.ambient_rng.random_range(ROAMING.inspect_interval_secs),
                 dangle_remaining: self.ambient_rng.random_range(ROAMING.dangle_interval_secs),
                 climb_rest: 0.0,

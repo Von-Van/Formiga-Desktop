@@ -97,15 +97,24 @@ impl World {
                     toss,
                     dt,
                     desktop,
-                    &self.save.settings.habitat,
-                    self.save.settings.reduce_motion,
-                    self.save.settings.window_ledges,
-                    self.save.settings.display_scale,
+                    &self.save.settings,
+                    self.ambient_timers
+                        .get_mut(&creature.id)
+                        .map(|timers| &mut timers.flights)
+                        .unwrap_or(&mut flight::Repertoire::default()),
                 )
             };
             if let Some((surface, bounced)) = landing {
-                self.tosses.remove(&creature.id);
-                bubbles::show(&mut self.bubbles, creature.id, BubbleIcon::Dizzy);
+                let tumble = self
+                    .tosses
+                    .remove(&creature.id)
+                    .is_some_and(|t| t.flight.dizzy());
+                let icon = if tumble {
+                    BubbleIcon::Dizzy
+                } else {
+                    BubbleIcon::Sparkle
+                };
+                bubbles::show(&mut self.bubbles, creature.id, icon);
                 Self::emit(
                     &mut self.events,
                     WorldEvent::TossLanded {
@@ -198,7 +207,20 @@ impl World {
                     .get_mut(&creature.id)
                     .expect("validated journey exists");
                 journey.set_steady(self.save.settings.reduce_motion);
-                let step = journey.advance(dt);
+                let mut step = journey.advance(dt);
+                if let WindowJourney::Hop(hop) = journey
+                    && !self.save.settings.reduce_motion
+                    && !self.attention.has_plan(creature.id)
+                    && creature.appearance.has_wings()
+                {
+                    flight::glide_path(
+                        creature,
+                        hop,
+                        desktop,
+                        &self.save.settings,
+                        &mut step.position,
+                    );
+                }
                 (
                     step,
                     journey.surface().clone(),
@@ -1052,20 +1074,12 @@ impl World {
             )
             && (floor.y - creature.state.position.y).abs() > 0.5
         {
-            let journey = WindowJourney::Hop(HopJourney {
-                start: creature.state.position,
-                target: floor,
-                surface: SurfaceAttachment {
-                    kind: SurfaceKind::ScreenFloor,
-                    monitor_id,
-                    window_key: None,
-                    relative_x: 0.5,
-                },
-                elapsed: 0.0,
-                duration: (creature.state.position.distance(floor) / 180.0).max(0.1),
-                lift: 0.0,
-                ballistic: false,
-            });
+            let journey = flight::roaming_drop(
+                creature,
+                monitor_id,
+                floor,
+                self.save.settings.reduce_motion,
+            );
             next = journey.initial_action();
             self.window_journeys.insert(creature.id, journey);
             if let Some(timers) = self.ambient_timers.get_mut(&creature.id) {

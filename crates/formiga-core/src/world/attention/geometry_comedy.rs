@@ -232,18 +232,18 @@ impl World {
         };
         self.attention.record_setback(id, None);
         let c = creature_mut(&mut self.save.creatures, id).unwrap();
+        c.state.velocity = Point { x: vx, y: -260.0 };
         self.tosses.insert(
             id,
             TossState {
+                flight: TossFlight::launch(c, c.state.velocity, true),
                 elapsed: 0.0,
-                bounces: 0,
                 last_safe_position: c.state.position,
                 last_safe_surface: c.state.surface.clone(),
             },
         );
         c.state.action = ActionKind::Tossed;
         c.state.action_elapsed = 0.0;
-        c.state.velocity = Point { x: vx, y: -260.0 };
         let reaction = Reaction {
             origin,
             role: Role::Tumble { stage: Stage::Act },

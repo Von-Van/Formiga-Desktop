@@ -14,6 +14,7 @@ use winit::window::{Cursor, CursorIcon, Window, WindowId, WindowLevel};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct MaskSignature {
+    rotation: Option<u32>,
     clip: BodyClip,
     frame: u8,
     facing_right: bool,
@@ -260,7 +261,9 @@ impl InteractionProxy {
             .shown(BodyPresentation::for_creature(creature));
         let face_state =
             CreatureRenderer::resolve_face_state(creature, cursor, settings.cursor_reactions);
+        let turn = formiga_art::AirTurn::for_creature(creature);
         let signature = MaskSignature {
+            rotation: turn.map(|turn| turn.radians.to_bits()),
             clip,
             frame,
             facing_right,
@@ -290,6 +293,11 @@ impl InteractionProxy {
                     )
                 })
                 .clone();
+            // Cache only the unturned atlas masks. A continuously changing angle
+            // would otherwise grow the cache on every flight.
+            if let Some(turn) = turn {
+                self.mask = turn_mask(&self.mask, turn);
+            }
             self.signature = Some(signature);
         }
         // Whatever of the body a chosen application's window hides takes no press, as it is not
@@ -467,6 +475,17 @@ impl MenuProxy {
     }
 }
 
+fn turn_mask(mask: &[bool], turn: formiga_art::AirTurn) -> Arc<[bool]> {
+    let width = FRAME_SIZE as usize;
+    (0..mask.len())
+        .map(|i| {
+            turn.source((i % width) as f32 + 0.5, (i / width) as f32 + 0.5)
+                .is_some_and(|(x, y)| mask[y * width + x])
+        })
+        .collect::<Vec<_>>()
+        .into()
+}
+
 /// Which pixels of a frame take a press: the body and the face only, as the overlay draws them.
 /// What the paws hold is drawn apart from the body, and is often not what the clip holds by
 /// default (a meal's own food, a game's own thing, flung out of the paws), so it is left
@@ -539,6 +558,24 @@ fn hit_mask(mask: &[bool], bounds: DesktopRect, desktop_x: f32, desktop_y: f32) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_upside_down_companion_is_grabbed_upside_down() {
+        let mut c = formiga_core::World::preview_adult(
+            [41; 32],
+            time::OffsetDateTime::UNIX_EPOCH,
+            &formiga_core::DesktopSnapshot::default(),
+        );
+        c.state.action = formiga_core::ActionKind::Tossed;
+        c.state.presence.air = Some(formiga_core::AirMove::Flip(0.475));
+        let turn = formiga_art::AirTurn::for_creature(&c).unwrap();
+        let mut mask = vec![false; (FRAME_SIZE * FRAME_SIZE) as usize];
+        mask[6 * 48 + 21] = true;
+        let upside_down = turn_mask(&mask, turn);
+        assert!(upside_down[41 * 48 + 26]);
+        assert!(!upside_down[6 * 48 + 21]);
+        assert_eq!(upside_down.iter().filter(|&&hit| hit).count(), 1);
+    }
 
     #[test]
     fn logical_alpha_hit_test_rejects_transparent_pixels() {

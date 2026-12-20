@@ -74,6 +74,15 @@ impl World {
                         .and_then(village_life::VillageActivity::hop_moment)
                 })
                 .or_else(|| self.wonders.hop_moment(creature.id));
+            creature.state.presence.air = if reduced {
+                None
+            } else if let Some(toss) = self.tosses.get(&creature.id) {
+                toss.air_move(creature.state.velocity)
+            } else {
+                self.window_journeys
+                    .get(&creature.id)
+                    .and_then(|journey| flight::descent(creature, journey))
+            };
             carry(creature, dt, desktop, pixels_per_point);
             follow_hop(creature, hop, dt);
         }
